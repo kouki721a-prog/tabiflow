@@ -107,12 +107,12 @@ try {
   const D = await person(); await D.p.goto(base + '/#t=' + 'Z'.repeat(40)); await see(D.p, '共有リンクが見つかりません');
 
   // ---------- C stops sharing on their device: their later edits stay local
-  await C.p.click('[data-a=settings]'); await C.p.click('[data-a=share-stop]'); await C.p.click('[data-a=share-stop-go]'); await see(C.p, 'この端末の共有をやめました');
+  await C.p.click('[data-a=settings]'); await C.p.click('[data-a=share-more]'); await C.p.click('[data-a=share-stop]'); await C.p.click('[data-a=share-stop-go]'); await see(C.p, 'この端末の共有をやめました');
   await C.p.click('[data-a=close-sheet]'); await addExpense(C.p, 777, 'ひとりごと');
   await refresh(A.p); await A.p.waitForTimeout(800); await gone(A.p, 'ひとりごと');
 
   // ---------- A ends sharing for everyone: B is told, keeps a local copy
-  await A.p.click('[data-a=settings]'); await A.p.click('[data-a=share-erase]'); await A.p.click('[data-a=share-erase-go]'); await see(A.p, '共有を終了しました');
+  await A.p.click('[data-a=settings]'); await A.p.click('[data-a=share-more]'); await A.p.click('[data-a=share-erase]'); await A.p.click('[data-a=share-erase-go]'); await see(A.p, '共有を終了しました');
   await refresh(Bp.p); await see(Bp.p, '共有が終了しました'); await see(Bp.p, 'コーヒー'); await gone(Bp.p, '共有中');
 
   // ---------- "invite a friend" on the home screen: only while I am the only member; it makes the share link and opens LINE with the message ready

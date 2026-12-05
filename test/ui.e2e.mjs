@@ -398,6 +398,19 @@ try {
     assert.ok(inbox.includes('お問い合わせ（2件）') && inbox.includes('不具合') && inbox.includes('1つ目') && inbox.includes('メール（x@example.com）') && inbox.includes('LINE（あおい）') && inbox.includes('v147・iPhone'), inbox);
     assert.strictEqual(await q.getAttribute('.ct-item a', 'href'), 'mailto:x@example.com'); await q.click('[data-a=ct-del][data-id="' + 'a'.repeat(18) + '"]'); await q.waitForFunction(() => document.querySelectorAll('.ct-item').length === 1);
     assert.deepStrictEqual(q.posts.map(x => [x.url, x.body.id]), [['/api/contact/delete', 'a'.repeat(18)]]); await q.context().close();
+    // v222: the operator answers a LINE message from the list
+    { const idB = 'b'.repeat(18); let fail = false;
+      q = await open({ user: { name: 'うんえい', admin: true }, route: (r, req) => req.method() === 'GET' ? r.fulfill({ json: { items } }) : fail ? r.fulfill({ status: 409, json: { error: 'not_friend' } }) : r.fulfill({ json: { ok: true, answer: { body: JSON.parse(req.postData() || '{}').text, at: 1763570000 } } }) });
+      await q.click('[data-a=app-settings]'); await q.click('[data-a=inbox-open]'); await q.waitForSelector('.ct-item');
+      assert.strictEqual(await q.locator('[data-a=ct-ropen]').count(), 1, 'only the LINE message can be answered here'); assert.strictEqual(await q.locator('.ct-item', { hasText: 'x@example.com' }).locator('[data-a=ct-ropen]').count(), 0);
+      assert.ok((await q.locator('[data-a=ct-ropen]').boundingBox()).height >= 43.5, 'tap target 44px');
+      await q.click('[data-a=ct-ropen]'); await q.waitForSelector('#ct-rtext'); assert.ok(await q.isDisabled('#ct-rsend'), 'empty: cannot send'); assert.ok((await sheetText(q)).includes('あおいさんの、公式LINEに届きます'));
+      await q.fill('#ct-rtext', 'ご連絡ありがとうございます。'); assert.ok(!(await q.isDisabled('#ct-rsend')) && (await q.innerText('#ct-rcount')).startsWith('14 / 500'));
+      fail = true; await q.click('#ct-rsend'); await q.waitForSelector('.sheet .err'); assert.ok((await q.innerText('.sheet .err')).includes('友だちではない') && await q.inputValue('#ct-rtext') === 'ご連絡ありがとうございます。', 'a failure keeps the text');
+      fail = false; await q.click('#ct-rsend'); await q.waitForSelector('.ct-ans'); assert.ok((await q.innerText('.ct-ans')).includes('返信済み') && (await q.innerText('.ct-ans')).includes('ご連絡ありがとうございます。'));
+      assert.strictEqual(await q.locator('#ct-rtext').count(), 0, 'the box closes'); assert.ok((await q.innerText('[data-a=ct-ropen]')).includes('もう一度返信する'));
+      assert.deepStrictEqual(q.posts.map(x => [x.url, x.body.id]), [['/api/contact/reply', idB], ['/api/contact/reply', idB]]);
+      await q.click('[data-a=ct-ropen]'); await q.click('[data-a=ct-rcancel]'); assert.strictEqual(await q.locator('#ct-rtext').count(), 0, 'やめる closes the box'); await q.context().close(); }
     // the operator's door: #admin
     q = await open({ user: { name: 'うんえい', admin: false }, hash: '#admin', route: (r, req) => r.fulfill(JSON.parse(req.postData() || '{}').token === 'good-passphrase' ? { json: { ok: true } } : { status: 403, json: { error: 'wrong_token' } }) });
     await q.waitForSelector('#adm-token'); assert.ok(!(await q.evaluate(() => location.hash)), 'the address is cleaned'); await q.fill('#adm-token', 'wrong'); await q.click('[data-a=adm-claim]'); await q.waitForSelector('.sheet .err'); assert.ok((await q.innerText('.sheet .err')).includes('合言葉が、違います'));
