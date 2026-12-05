@@ -401,8 +401,8 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .pamt{background:none;border:0;border-bottom:1px dotted var(--sub);padding:0 0 1px;font:inherit;color:inherit;flex:none}.fxin{width:92px;margin:0;padding:6px 10px;text-align:right;border-color:var(--sun)}.fxnote{padding:6px 0 8px;border-top:1px solid var(--line)}
 .step{display:grid;place-items:center;padding:0;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:calc(20px*var(--ts));line-height:1;flex:none}.step:disabled{opacity:.35}.pval{min-width:3.2em;text-align:center;font-weight:700}.pamt{min-width:5.5em;text-align:right;font-weight:500;color:var(--sub);font-size:calc(14px*var(--ts))}
 .ut{display:flex;border-bottom:1px solid var(--line);margin:0 0 12px}.ut button{flex:1;white-space:nowrap;padding:10px 4px 11px;font:inherit;font-size:calc(14px*var(--ts));color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-1px;display:flex;gap:6px;justify-content:center;align-items:center}.ut button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--sun)}.ut .n{font-size:calc(11px*var(--ts));background:var(--soft);border-radius:99px;padding:1px 7px;color:var(--sub)}.ut button.on .n{background:var(--sun);color:var(--sun-ink)}
-.tiles{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:8px;margin:4px 0 0}.tile{min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:7px 2px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:calc(12px*var(--ts));color:var(--ink)}.tile svg{color:var(--sub)}
-.delrow{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;color:var(--bad);font:inherit;font-size:calc(14px*var(--ts));margin-top:2px;padding:5px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:8px;margin:0}.tile{min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:7px 2px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:calc(12px*var(--ts));color:var(--ink)}.tile svg{color:var(--sub)}
+.delrow{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;color:var(--bad);font:inherit;font-size:calc(14px*var(--ts));margin-top:3px;padding:0}
 .chkbox{width:22px;height:22px;border-radius:7px;border:2px solid var(--ink);display:grid;place-items:center;flex:none;color:var(--card)}.chkbox.on{background:var(--ink)}.aichk{text-align:left;width:100%;gap:10px}
 .aibtn{padding:0 10px!important;display:grid;place-items:center}.aibtn svg{display:block}
 .quick{display:flex;gap:8px;align-items:stretch;margin-top:4px}.quick .field{flex:1;min-width:0;padding:11px 14px}.quick .btn{width:auto;padding:0 16px;flex:none}
@@ -1612,12 +1612,12 @@ function shareSection(t, s){
   if (!t.share) return '<div class="panel" style="padding:10px 12px;margin-top:12px"><div class="row" style="gap:10px"><div class="grow"><b>友だちと共有</b><div class="sub sm">リンクを知っている人は、誰でも、一緒に記録・変更・削除ができます。旅行に行く人にだけ送ってください。</div></div>' +
     '<button class="btn line" data-a="share-start" style="width:auto;min-height:44px;white-space:nowrap;padding:9px 14px;font-size:calc(14px*var(--ts))"' + (s.sharing ? ' disabled' : '') + '>' + (s.sharing ? '準備中…' : '共有する') + '</button></div></div>';
   const url = Share.linkFor(t.share.token, location);
-  return '<div class="panel" style="padding:10px 12px;margin-top:12px"><div><b>友だちと共有</b> <span class="sub sm">共有中' + (t.share.dirty ? '（同期待ち）' : '') + '・リンクを知っている人は、記録の追加・変更・削除ができます</span></div>' +
+  return '<div class="panel" style="padding:10px 12px;margin-top:8px"><div><b>友だちと共有中</b>' + (t.share.dirty ? ' <span class="sub sm">（同期待ち）</span>' : '') + '<div class="sub sm">リンクを知る人は、変更・削除できます</div></div>' +
     '<div class="row" style="margin-top:6px"><input class="field" id="s-sharelink" type="text" readonly aria-label="共有リンク" value="' + esc(url) + '" style="flex:1;padding:8px 10px"><button class="btn line" data-a="share-copy" style="width:auto;white-space:nowrap;padding:9px 14px;font-size:calc(14px*var(--ts))">送る</button></div>' +
-    '<details style="margin-top:6px"><summary class="sub sm" style="cursor:pointer">送り方のヒント</summary><div class="sub sm" style="margin-top:4px">' + tip + '</div></details>' +
-    (s.confirm === 'stop' ? '<div class="sub sm" style="margin:8px 0">この端末での同期をやめます。旅行はこの端末に残り、ほかの人は、そのまま使えます。</div><button class="btn bad" data-a="share-stop-go">この端末の共有をやめる</button>' :
+    '<button class="link" data-a="share-more" aria-expanded="' + !!(s.more || s.confirm) + '" style="width:100%;min-height:44px;margin-top:0">' + (s.more || s.confirm ? '閉じる' : '送り方のヒントと、共有をやめる') + '</button>' +
+    (s.more || s.confirm ? '<div class="sub sm" style="margin:0 0 6px">' + tip + '</div>' + (s.confirm === 'stop' ? '<div class="sub sm" style="margin:8px 0">この端末での同期をやめます。旅行はこの端末に残り、ほかの人は、そのまま使えます。</div><button class="btn bad" data-a="share-stop-go">この端末の共有をやめる</button>' :
      s.confirm === 'erase' ? '<div class="sub sm" style="margin:8px 0">共有しているデータを、サーバーから削除します。リンクを持つ全員が、同期できなくなります（各自の端末には残ります）。元に戻せません。</div><button class="btn bad" data-a="share-erase-go">サーバーから削除する</button>' :
-     '<div class="row" style="justify-content:center;gap:18px"><button class="link" data-a="share-stop" style="width:auto;padding:6px 0">この端末の共有をやめる</button><button class="link bad" data-a="share-erase" style="width:auto;padding:6px 0">みんなの共有を終了</button></div>') + '</div>';
+     '<div class="row" style="justify-content:center;gap:18px"><button class="link" data-a="share-stop" style="width:auto;padding:6px 0">この端末の共有をやめる</button><button class="link bad" data-a="share-erase" style="width:auto;padding:6px 0">みんなの共有を終了</button></div>') : '') + '</div>';
 }
 
 /* ---- render ---- */
@@ -3538,6 +3538,7 @@ document.addEventListener('click', e => {
   else if (a === 'ct-info'){ readSheet(); s.info = !s.info; }
   else if (a === 'ct-send'){ readSheet(); ctSend(); return; }
   else if (a === 'inbox-open'){ ui.sheet = { type: 'contact-inbox', back: s && s.type === 'app-settings' ? s : null, items: null, err: '' }; ctLoadInbox(); }
+  else if (a === 'share-more'){ readSheet(); s.more = !(s.more || s.confirm); s.confirm = null; }
   else if (a === 'ct-ropen'){ s.replying = el.getAttribute('data-id'); s.rtext = ''; s.rerr = ''; s.rbusy = false; render(); return; }
   else if (a === 'ct-rcancel'){ s.replying = null; s.rtext = ''; s.rerr = ''; render(); return; }
   else if (a === 'ct-rsend'){
