@@ -62,6 +62,18 @@ try {
   // a reply by LINE keeps the person's LINE name (so the operator knows who to answer)
   assert.strictEqual((await send({ reply: 'line', body: 'LINEで返事がほしい' }, { cookie: cB })).status, 200);
   const l2 = (await j('/api/contact/list', { cookie: cA })).data.items[0]; assert.deepStrictEqual([l2.reply, l2.contact], ['line', 'ほかの人']);
+  // ---- v222: answering over LINE
+  { const mid = l2.id, mailId = (await j('/api/contact/list', { cookie: cA })).data.items.find(x => x.reply === 'mail').id, R = (id, text, cookie = cA) => j('/api/contact/reply', { cookie, method: 'POST', body: { id, text } });
+    assert.strictEqual((await R(mid, 'こんにちは', cB)).status, 403, 'only the operator answers'); assert.strictEqual((await R(mid, 'こんにちは', '')).status, 403);
+    assert.strictEqual((await R(mid, '   ')).status, 400, 'empty'); assert.strictEqual((await R(mid, 'あ'.repeat(501))).status, 400, '500 characters at most'); assert.strictEqual((await R('zz', 'x')).status, 400);
+    assert.strictEqual((await R('0'.repeat(18), 'x')).status, 404, 'unknown message'); assert.strictEqual((await R(mailId, 'x')).status, 409, 'a mail sender is not answered over LINE');
+    const r0 = line.pushes.length; assert.deepStrictEqual([(await R(mid, 'こんにちは')).status, (await R(mid, 'こんにちは')).data.error], [409, 'not_friend'], 'not a friend of the official account'); assert.strictEqual(line.pushes.length, r0, 'nothing sent');
+    line.setFriend('U-other', true); await login('U-other', 'ほかの人');
+    const ok = await R(mid, 'ご連絡ありがとうございます。\n確認します。\u0007'); assert.strictEqual(ok.status, 200, JSON.stringify(ok.data)); assert.strictEqual(ok.data.answer.body, 'ご連絡ありがとうございます。\n確認します。');
+    const pr = line.pushes[line.pushes.length - 1]; assert.strictEqual(pr.to, 'U-other', 'goes to the sender'); assert.strictEqual(pr.text, '【Tabiflow】お問い合わせへのお返事です。\n\nご連絡ありがとうございます。\n確認します。\n\n（元のお問い合わせ：LINEで返事がほしい）', pr.text); assert.ok(!/[！]|催促|至急/.test(pr.text));
+    const li = (await j('/api/contact/list', { cookie: cA })).data.items.find(x => x.id === mid); assert.strictEqual(li.answer.body, 'ご連絡ありがとうございます。\n確認します。'); assert.ok(li.answer.at > 0, 'the answer is kept');
+    assert.strictEqual((await R(mid, 'もう一つ')).status, 200); assert.strictEqual((await j('/api/contact/list', { cookie: cA })).data.items.find(x => x.id === mid).answer.body, 'もう一つ', 'the latest answer is kept');
+    line.setFriend('U-other', false); await login('U-other', 'ほかの人'); }
   // long text is shortened in the LINE message
   const n0 = line.pushes.length; await send({ body: 'あ'.repeat(200) }); for (let i = 0; i < 40 && line.pushes.length === n0; i++) await wait(100);
   assert.ok(line.pushes[n0].text.split('\n')[1].endsWith('…') && Array.from(line.pushes[n0].text.split('\n')[1]).length <= 81, 'shortened: ' + line.pushes[n0].text);

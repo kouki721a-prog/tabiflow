@@ -585,6 +585,7 @@ textarea.copybox{width:100%;height:110px;font:inherit;font-size:calc(14px*var(--
 .ct-check{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:14px;font-size:calc(13px*var(--ts));line-height:1.5;color:var(--ink)}
 .ct-check i{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--sun-ink);background:var(--card)}.ct-check[aria-checked=true] i{background:var(--sun);border-color:var(--sun)}
 .ct-item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px}.ct-item .bd{font-size:calc(14px*var(--ts));line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-top:4px}.ct-item small{color:var(--sub);font-size:calc(12px*var(--ts));display:block;margin-top:4px;word-break:break-all}
+.ct-ans{margin-top:8px;padding-top:8px;border-top:1px dotted var(--dash);font-size:calc(12px*var(--ts));color:var(--sub)}.ct-ans b{color:var(--ink)}.ct-ans .bd{color:var(--ink)}
 .ct-tag{display:inline-block;font-size:calc(11px*var(--ts));border-radius:99px;padding:1px 8px;background:var(--soft);margin-right:6px;font-weight:600}
 .ct-done{text-align:center;padding:36px 8px 20px}.ct-done .ok{margin:0 auto 18px;width:64px;height:64px;border-radius:50%;background:var(--sun);display:grid;place-items:center;font-size:28px;font-weight:700;color:var(--sun-ink)}
 @media (prefers-reduced-motion: no-preference){
@@ -2170,7 +2171,7 @@ function quickChips(t){
   return '<div class="qchips" role="group" aria-label="よく使う内容">' + all.map(k => '<button type="button" class="chip plain qchip" data-a="quick-chip" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>';
 }
 /* ---- お問い合わせ (v147) ---- */
-const CT_KINDS = [['howto', '使い方'], ['bug', '不具合'], ['idea', 'ご要望'], ['other', 'その他']], CT_MAX = 1000, CT_MAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
+const CT_KINDS = [['howto', '使い方'], ['bug', '不具合'], ['idea', 'ご要望'], ['other', 'その他']], CT_MAX = 1000, CT_RMAX = 500, CT_MAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 const deviceKind = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
 const appVerP = () => new Promise(res => { try { caches.keys().then(ks => { const k = ks.filter(x => /^tabiwari-v\d+$/.test(x)).sort().pop(); res(k ? k.replace('tabiwari-', '') : ''); }, () => res('')); } catch(e){ res(''); } });
 async function ctCall(path, body){
@@ -2944,7 +2945,12 @@ function viewSheet(){
     const kn = k => (CT_KINDS.find(x => x[0] === k) || CT_KINDS[3])[1], when = at => { const d = new Date(at * 1000); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
     body = '<div class="ct-note" style="margin:0 0 10px">運営者だけに表示されます。</div>' + (s.items === null ? '<div class="sub">読み込んでいます…</div>' : s.items.length ? s.items.map(x =>
       '<div class="ct-item"><span class="ct-tag">' + esc(kn(x.kind)) + '</span><small style="display:inline">' + when(x.at) + '</small><div class="bd">' + esc(x.body) + '</div><small>返信：' + (x.reply === 'mail' ? 'メール（<a href="mailto:' + esc(x.contact) + '">' + esc(x.contact) + '</a>）' : x.reply === 'line' ? 'LINE（' + esc(x.contact) + '）' : 'なし') + (x.ver || x.device ? '・' + esc([x.ver, x.device].filter(Boolean).join('・')) : '') + '</small>' +
-      '<button class="link" data-a="ct-del" data-id="' + esc(x.id) + '" style="width:auto;padding:6px 0;margin-top:2px">削除</button></div>').join('') : '<div class="empty">まだ、ありません。</div>');
+      (x.answer ? '<div class="ct-ans"><b>返信済み</b>・' + when(x.answer.at) + '<div class="bd">' + esc(x.answer.body) + '</div></div>' : '') +
+      (x.reply === 'line' ? (s.replying === x.id ? '<textarea class="field" id="ct-rtext" rows="4" maxlength="' + CT_RMAX + '" aria-label="お返事" style="resize:none;margin-top:8px" placeholder="お返事を書く（' + CT_RMAX + '字まで）">' + esc(s.rtext || '') + '</textarea><div class="ct-note" style="text-align:right;margin:2px 0 0"><span id="ct-rcount">' + Array.from(s.rtext || '').length + ' / ' + CT_RMAX + '</span></div>' +
+        (s.rerr ? '<div class="err" role="alert" style="margin:6px 0 0">' + esc(s.rerr) + '</div>' : '') +
+        '<div class="row" style="gap:10px;align-items:center;margin-top:6px"><button class="btn sm" id="ct-rsend" data-a="ct-rsend" style="width:auto;min-height:44px;padding:0 18px"' + (s.rbusy || !(s.rtext || '').trim() ? ' disabled' : '') + '>' + (s.rbusy ? '送っています…' : 'LINEで送る') + '</button><button class="link" data-a="ct-rcancel" style="width:auto;min-height:44px;padding:0 8px">やめる</button></div><div class="ct-note" style="margin:0">' + esc(x.contact) + 'さんの、公式LINEに届きます。</div>'
+        : '<button class="btn' + (x.answer ? ' line' : '') + ' sm" data-a="ct-ropen" data-id="' + esc(x.id) + '" style="width:auto;min-height:44px;padding:0 18px;margin-top:8px">' + (x.answer ? 'もう一度返信する' : '返信する') + '</button>') : '') +
+      '<button class="link" data-a="ct-del" data-id="' + esc(x.id) + '" style="width:auto;padding:6px 0;margin-top:2px;min-height:44px;display:block">削除</button></div>').join('') : '<div class="empty">まだ、ありません。</div>');
     foot = (s.err ? '<div class="err" role="alert" style="margin:0 0 8px">' + esc(s.err) + '</div>' : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
   }
   if (s.type === 'admin-claim'){
@@ -3068,6 +3074,7 @@ function readSheet(){
   const s = ui.sheet; if (!s) return;
   const g = id => document.getElementById(id);
   if (s.type === 'contact'){ if (g('ct-body')) s.body = g('ct-body').value; if (g('ct-mail')) s.contact = g('ct-mail').value; }
+  if (s.type === 'contact-inbox' && g('ct-rtext')) s.rtext = g('ct-rtext').value;
   if (s.type === 'exp'){
     if (g('f-amount')) s.data.amount = g('f-amount').value;
     if (g('f-title')) s.data.title = g('f-title').value;
@@ -3122,6 +3129,7 @@ document.addEventListener('submit', e => {   // "ひとことで記録": a line 
   flash((r.title || (CAT[r.cat] || CAT.other)[2]) + ' ' + yen(r.amount) + (said.length ? '（' + said.join('、') + '）' : '') + 'を記録しました' + (cn ? '。' + cn : ''), () => { const tt = state.trips.find(x => x.id === tid); if (!tt) return; tt.expenses = tt.expenses.filter(q => q.id !== rec.id); save(); render(); });
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'ct-rtext'){ const c = ui.sheet; if (c && c.type === 'contact-inbox'){ c.rtext = e.target.value; const n = Array.from(c.rtext).length, cnt = document.getElementById('ct-rcount'), sb = document.getElementById('ct-rsend'); if (cnt) cnt.textContent = n + ' / ' + CT_RMAX; if (sb) sb.disabled = !c.rtext.trim() || c.rbusy; } return; }
   if (e.target.id === 'ct-body' || e.target.id === 'ct-mail'){ const c = ui.sheet; if (c && c.type === 'contact'){ if (e.target.id === 'ct-body') c.body = e.target.value; else c.contact = e.target.value; const n = Array.from(c.body || '').length, cnt = document.getElementById('ct-count'), sb = document.getElementById('ct-send'); if (cnt) cnt.textContent = n + ' / ' + CT_MAX; if (sb) sb.disabled = !ctCan(c) || c.busy; } return; }
   if (e.target.id === 'q-quick'){ ui.quick = e.target.value; return; }
   if (e.target.id === 'q-exp'){ ui.q = e.target.value; const t = trip(), box = document.getElementById('exp-list'); if (t && box) box.innerHTML = expList(t, ui.q); return; }
@@ -3530,6 +3538,15 @@ document.addEventListener('click', e => {
   else if (a === 'ct-info'){ readSheet(); s.info = !s.info; }
   else if (a === 'ct-send'){ readSheet(); ctSend(); return; }
   else if (a === 'inbox-open'){ ui.sheet = { type: 'contact-inbox', back: s && s.type === 'app-settings' ? s : null, items: null, err: '' }; ctLoadInbox(); }
+  else if (a === 'ct-ropen'){ s.replying = el.getAttribute('data-id'); s.rtext = ''; s.rerr = ''; s.rbusy = false; render(); return; }
+  else if (a === 'ct-rcancel'){ s.replying = null; s.rtext = ''; s.rerr = ''; render(); return; }
+  else if (a === 'ct-rsend'){
+    if (s.rbusy || !(s.rtext || '').trim()) return; const cur = s, id2 = s.replying; cur.rbusy = true; cur.rerr = ''; render();
+    ctCall('/api/contact/reply', { id: id2, text: cur.rtext.trim() }).then(r => { if (ui.sheet !== cur) return; cur.rbusy = false;
+      if (r.ok){ const it = (cur.items || []).find(x => x.id === id2); if (it) it.answer = r.data.answer; cur.replying = null; cur.rtext = ''; cur.rerr = ''; }
+      else cur.rerr = r.status === 409 ? 'この方は、公式LINEの友だちではないため、送れません。' : r.status === 403 ? '運営者のアカウントで、ログインしてください。' : '送れませんでした。もう一度お試しください。';
+      render(); }); return;
+  }
   else if (a === 'ct-del'){
     const cur = s, id2 = el.getAttribute('data-id'); ctCall('/api/contact/delete', { id: id2 }).then(r => { if (ui.sheet !== cur) return; if (r.ok){ cur.items = (cur.items || []).filter(x => x.id !== id2); cur.err = ''; } else cur.err = '削除できませんでした。もう一度お試しください。'; render(); }); return;
   }

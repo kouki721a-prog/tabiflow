@@ -255,7 +255,7 @@ export async function handleAccount(req, env, url) {
     return reply({ ok: true });
   }
   if (p === '/api/account' && method === 'DELETE') {
-    await env.DB.batch(['backups', 'sessions', 'attempts', 'push_subs', 'notif_log', 'member_links', 'ai_usage', 'contacts'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id)).concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)));
+    await env.DB.batch([env.DB.prepare('DELETE FROM contact_replies WHERE contact_id IN (SELECT id FROM contacts WHERE user_id = ?)').bind(user.id)].concat(['backups', 'sessions', 'attempts', 'push_subs', 'notif_log', 'member_links', 'ai_usage', 'contacts'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))).concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)));
     return reply({ ok: true }, 200, { 'Set-Cookie': cookieHeader('', req, 0) });
   }
   return reply({ error: 'not_found' }, 404);

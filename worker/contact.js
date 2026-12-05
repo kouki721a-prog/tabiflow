@@ -5,10 +5,11 @@ import { userFrom, isAdmin, ADMIN_KEY } from './account.js';
 import { linePush, uuidFrom } from './settlenotify.js';
 
 export const CONTACT_SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, reply TEXT NOT NULL DEFAULT 'none', contact TEXT NOT NULL DEFAULT '', ver TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '', user_id TEXT, created_at INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, reply TEXT NOT NULL DEFAULT 'none', contact TEXT NOT NULL DEFAULT '', ver TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '', user_id TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS contact_replies (contact_id TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL)`   // v222: the operator's answer sent over LINE (the latest one)
 ];
 const KINDS = { howto: '使い方', bug: '不具合', idea: 'ご要望', other: 'その他' }, REPLIES = { none: 'なし', line: 'LINE', mail: 'メール' };
-const PER_CALLER_PER_DAY = 3, ALL_PER_DAY = 100, MAX_BODY = 1000, MAX_LIST = 50, KEEP_DAYS = 400;
+const MAX_REPLY = 500, PER_CALLER_PER_DAY = 3, ALL_PER_DAY = 100, MAX_BODY = 1000, MAX_LIST = 50, KEEP_DAYS = 400;
 const nowSec = () => Math.floor(Date.now() / 1000);
 const EMAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 
@@ -58,13 +59,31 @@ export async function handleContact(req, env, url) {
   /* the operator's own list: only the account that claimed the role */
   if (p === '/api/contact/list' && method === 'GET') {
     const u = await userFrom(req, env); if (!u || !(await isAdmin(env, u.id))) return reply({ error: 'forbidden' }, 403);
-    const rows = (await env.DB.prepare('SELECT id, kind, body, reply, contact, ver, device, created_at FROM contacts ORDER BY created_at DESC, rowid DESC LIMIT ?1').bind(MAX_LIST).all()).results;
-    return reply({ items: rows.map(r => ({ id: r.id, kind: r.kind, body: r.body, reply: r.reply, contact: r.contact, ver: r.ver, device: r.device, at: r.created_at })) });
+    const rows = (await env.DB.prepare('SELECT c.id, c.kind, c.body, c.reply, c.contact, c.ver, c.device, c.created_at, r.body AS rbody, r.at AS rat FROM contacts c LEFT JOIN contact_replies r ON r.contact_id = c.id ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?1').bind(MAX_LIST).all()).results;
+    return reply({ items: rows.map(r => ({ id: r.id, kind: r.kind, body: r.body, reply: r.reply, contact: r.contact, ver: r.ver, device: r.device, at: r.created_at, ...(r.rbody ? { answer: { body: r.rbody, at: r.rat } } : {}) })) });
   }
   if (p === '/api/contact/delete' && method === 'POST') {
     const u = await userFrom(req, env); if (!u || !(await isAdmin(env, u.id))) return reply({ error: 'forbidden' }, 403);
     const b = await body(); if (!b || typeof b.id !== 'string' || !/^[0-9a-f]{18}$/.test(b.id)) return reply({ error: 'bad_request' }, 400);
-    await env.DB.prepare('DELETE FROM contacts WHERE id = ?1').bind(b.id).run(); return reply({ ok: true });
+    await env.DB.batch([env.DB.prepare('DELETE FROM contact_replies WHERE contact_id = ?1').bind(b.id), env.DB.prepare('DELETE FROM contacts WHERE id = ?1').bind(b.id)]); return reply({ ok: true });
+  }
+  /* v222: answer a message over LINE (only the ones whose sender chose a reply by LINE) */
+  if (p === '/api/contact/reply' && method === 'POST') {
+    const u = await userFrom(req, env); if (!u || !(await isAdmin(env, u.id))) return reply({ error: 'forbidden' }, 403);
+    const b = await body(); if (!b || typeof b.id !== 'string' || !/^[0-9a-f]{18}$/.test(b.id)) return reply({ error: 'bad_request' }, 400);
+    const text = clean(b.text, MAX_REPLY + 1); if (!text || Array.from(text).length > MAX_REPLY) return reply({ error: 'bad_request' }, 400);
+    const c = await env.DB.prepare('SELECT c.id, c.body, c.reply, u.line_sub, u.friend_flag, u.id AS uid FROM contacts c LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?1').bind(b.id).first();
+    if (!c) return reply({ error: 'not_found' }, 404);
+    if (c.reply !== 'line' || !c.line_sub) return reply({ error: 'no_line' }, 409);
+    if (c.friend_flag !== 1 || !env.LINE_OA_ACCESS_TOKEN) return reply({ error: 'not_friend' }, 409);   // not a friend of the official account: LINE would refuse
+    const head = clean(c.body, 30).replace(/\s+/g, ' ');
+    const msg = '【Tabiflow】お問い合わせへのお返事です。\n\n' + text + '\n\n（元のお問い合わせ：' + head + (Array.from(c.body).length > 30 ? '…' : '') + '）';
+    const st = await linePush(env, c.line_sub, msg, await uuidFrom('contact-reply|' + c.id + '|' + text));
+    if (st === 'not_friend') { await env.DB.prepare('UPDATE users SET friend_flag = 0 WHERE id = ?1').bind(c.uid).run(); return reply({ error: 'not_friend' }, 409); }
+    if (st !== 'ok') return reply({ error: 'send_failed' }, 502);
+    const at = nowSec();
+    await env.DB.prepare('INSERT INTO contact_replies(contact_id, body, at) VALUES (?1,?2,?3) ON CONFLICT(contact_id) DO UPDATE SET body = excluded.body, at = excluded.at').bind(c.id, text, at).run();
+    return reply({ ok: true, answer: { body: text, at } });
   }
 
   /* becoming the operator: signed in + the passphrase that was put into the ADMIN_TOKEN secret on Cloudflare */
@@ -82,4 +101,4 @@ export async function handleContact(req, env, url) {
   return reply({ error: 'not_found' }, 404);
 }
 
-export const purgeContacts = (env, now) => env.DB.prepare('DELETE FROM contacts WHERE created_at < ?1').bind(now - KEEP_DAYS * 86400).run();
+export const purgeContacts = async (env, now) => { await env.DB.prepare('DELETE FROM contacts WHERE created_at < ?1').bind(now - KEEP_DAYS * 86400).run(); await env.DB.prepare('DELETE FROM contact_replies WHERE contact_id NOT IN (SELECT id FROM contacts)').run(); };
