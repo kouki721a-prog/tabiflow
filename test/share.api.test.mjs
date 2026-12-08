@@ -118,11 +118,20 @@ try {
   await ops(L, [{ kind: 'insert', table: 'members', rows: [mem('xss', '<img src=x onerror=alert(1)>', 31)] }]);
   assert.ok((await call(L, 'GET', '/api/trip')).body.trip.trip_members.some(m => m.name === '<img src=x onerror=alert(1)>'));
 
-  // --- delete the whole trip
+  // --- delete the whole trip: it goes to the trash first (410, restorable), not straight to a wipe
   assert.strictEqual((await call(Y, 'DELETE', '/api/trip')).status, 200);
-  assert.strictEqual((await call(Y, 'GET', '/api/trip')).status, 404);
+  const yd = await call(Y, 'GET', '/api/trip');
+  assert.strictEqual(yd.status, 410, 'a deleted trip answers 410 while it is in the trash');
+  assert.ok(yd.body && yd.body.purge_at > Date.now(), 'the 410 says until when it can be restored');
+  assert.strictEqual((await ops(Y, [{ kind: 'insert', table: 'expenses', rows: [exp('late')] }])).status, 410, 'a deleted trip takes no writes');
+  assert.strictEqual((await call(Y, 'POST', '/api/trip/restore')).status, 200, 'anyone with the link can restore it');
+  const yg = await call(Y, 'GET', '/api/trip');
+  assert.strictEqual(yg.status, 200, 'the restored trip is back');
+  assert.deepStrictEqual(yg.body.trip.expenses.map(e => e.id), ['e1', 'e2', 'yy'], 'its data survived the trash');
+  assert.strictEqual((await call(Y, 'DELETE', '/api/trip')).status, 200);
+  assert.strictEqual((await call(Y, 'GET', '/api/trip')).status, 410);
   assert.strictEqual((await call(A, 'GET', '/api/trip')).status, 200, 'other trips untouched');
-  assert.strictEqual((await ops(Y, [{ kind: 'insert', table: 'expenses', rows: [exp('late')] }])).status, 404, 'a deleted trip cannot be written to without re-creating it');
+  assert.strictEqual((await ops(Y, [{ kind: 'insert', table: 'expenses', rows: [exp('late')] }])).status, 410, 'a deleted trip cannot be written to without restoring it first');
 
   // --- rounds of settlement: a round, the expenses' settle_id and adjustments are stored in one go and come back together
   { const T = await make(), S1 = { id: 'r1', n: 1, at: '2026-11-10', total: 3500, transfers: [{ from: 'm2', to: 'm1', amount: 1250 }] };
@@ -151,7 +160,7 @@ try {
     assert.strictEqual(r.status, 200); gg = (await call(T, 'GET', '/api/trip')).body.trip;
     assert.deepStrictEqual(gg.settlements.map(x => [x.id, x.n]), [['r1', 1], ['r2', 2], ['r3', 3]], 'a colliding round number is moved to the next free one');
     // limits and clean-up
-    assert.strictEqual((await call(T, 'DELETE', '/api/trip')).status, 200); assert.strictEqual((await call(T, 'GET', '/api/trip')).status, 404); }
+    assert.strictEqual((await call(T, 'DELETE', '/api/trip')).status, 200); assert.strictEqual((await call(T, 'GET', '/api/trip')).status, 410); }
 
   // --- weights per person (parts): stored, returned, validated; an older app that sends no `parts` must not wipe them; null takes them away
   { const T = await make(); const get = async () => (await call(T, 'GET', '/api/trip')).body.trip.expenses.find(e => e.id === 'e1');

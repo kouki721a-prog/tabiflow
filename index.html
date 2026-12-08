@@ -419,6 +419,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .fab.hbar{display:flex;align-items:center;gap:10px;box-shadow:none}.hbar .iconbtn,.hbar .maru-btn{width:52px;height:52px;margin:0;box-shadow:0 4px 12px rgba(0,0,0,.12)}.hbar .btn{flex:1;min-width:0;box-shadow:0 8px 20px rgba(0,0,0,.22)}   /* v217: the bar is the fixed part; the button inside keeps its own shadow */
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) * .5 + 14px);width:calc(100% - 32px);max-width:488px;box-shadow:0 8px 20px rgba(0,0,0,.22);z-index:10}
 .toast button{margin-left:14px;color:#fff;text-decoration:underline;font-weight:700;font-size:calc(14px*var(--ts))}
+.savewarn button{margin-left:10px;color:inherit;text-decoration:underline;font-weight:700;font-size:inherit;background:none;border:0;padding:0}
 .savewarn{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--bad);color:var(--paper);padding:10px 16px;border-radius:14px;font-size:calc(13px*var(--ts));font-weight:600;line-height:1.5;z-index:41;max-width:calc(100vw - 32px);width:max-content}
 .toast{display:flex;align-items:center;max-width:calc(100vw - 32px);width:max-content;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 100px);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:22px;line-height:1.5;font-size:calc(14px*var(--ts));font-weight:500;z-index:40}
 .chgtag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);border-radius:99px;font-size:calc(11px*var(--ts));font-weight:500;color:var(--sub);vertical-align:middle}.elog{margin:12px 2px 0;font-size:calc(12.5px*var(--ts));line-height:1.75;color:var(--sub)}.elog b{color:var(--ink);font-weight:600}
@@ -1342,6 +1343,7 @@ function applyRemote(t, r, rev){
 /* push local changes (diff against what the server last had), then pull if somebody else changed it. Resolves 'ok' | 'offline' | 'gone'. */
 async function shareSync(t){
   const sh = t.share; if (!sh) return 'ok';
+  if (sh.deleted) return 'deleted';   // in the trash: no syncing until somebody restores it (or this device keeps its own copy)
   if (shareBusy[t.id]){ shareAgain[t.id] = true; return 'busy'; }
   shareBusy[t.id] = true;
   let result = 'ok';
@@ -1356,7 +1358,8 @@ async function shareSync(t){
     delete syncErr[t.id]; if (sh.dirty){ sh.dirty = false; render(); }
     linkMe(t); refreshPics(t);
   } catch(e){
-    if (e && e.status === 404){ result = 'gone'; unshare(t); flash('共有が終了しました。この端末には残っています。'); render(); }
+    if (e && e.status === 410){ result = 'deleted'; if (!sh.deleted){ sh.deleted = { purgeAt: (e.body && e.body.purge_at) || null }; persist(); flash('この旅行は、共有先で削除されました'); } render(); }
+    else if (e && e.status === 404){ result = 'gone'; unshare(t); flash('共有が終了しました。この端末には残っています。'); render(); }
     else { result = 'offline'; const code = e && e.status ? e.status : String((e && e.message) || e || 'エラー').slice(0, 40), changed = syncErr[t.id] !== code; syncErr[t.id] = code; if (!sh.dirty){ sh.dirty = true; render(); } else if (changed) render(); }   // the number of the server's answer (or, when none came, the error's own words: 'Load failed', a TypeError ...) is kept, so a stuck 「同期待ち」 can say why
   } finally {
     shareBusy[t.id] = false;
@@ -1618,7 +1621,7 @@ function shareSection(t, s){
     '<div class="row" style="margin-top:6px"><input class="field" id="s-sharelink" type="text" readonly aria-label="共有リンク" value="' + esc(url) + '" style="flex:1;padding:8px 10px"><button class="btn line" data-a="share-copy" style="width:auto;white-space:nowrap;padding:9px 14px;font-size:calc(14px*var(--ts))">送る</button></div>' +
     '<button class="link" data-a="share-more" aria-expanded="' + !!(s.more || s.confirm) + '" style="width:100%;min-height:44px;margin-top:0">' + (s.more || s.confirm ? '閉じる' : '送り方のヒントと、共有をやめる') + '</button>' +
     (s.more || s.confirm ? '<div class="sub sm" style="margin:0 0 6px">' + tip + '</div>' + (s.confirm === 'stop' ? '<div class="sub sm" style="margin:8px 0">この端末での同期をやめます。旅行はこの端末に残り、ほかの人は、そのまま使えます。</div><button class="btn bad" data-a="share-stop-go">この端末の共有をやめる</button>' :
-     s.confirm === 'erase' ? '<div class="sub sm" style="margin:8px 0">共有しているデータを、サーバーから削除します。リンクを持つ全員が、同期できなくなります（各自の端末には残ります）。元に戻せません。</div><button class="btn bad" data-a="share-erase-go">サーバーから削除する</button>' :
+     s.confirm === 'erase' ? '<div class="sub sm" style="margin:8px 0">共有しているデータを、サーバーから削除します。リンクを持つ全員が、同期できなくなります（各自の端末には残ります）。削除しても、7日間は、リンクを持つ人が元に戻せます。</div><button class="btn bad" data-a="share-erase-go">サーバーから削除する</button>' :
      '<div class="row" style="justify-content:center;gap:18px"><button class="link" data-a="share-stop" style="width:auto;padding:6px 0">この端末の共有をやめる</button><button class="link bad" data-a="share-erase" style="width:auto;padding:6px 0">みんなの共有を終了</button></div>') : '') + '</div>';
 }
 
@@ -1634,6 +1637,8 @@ function render(){
   if (ui.sheet) html += viewSheet();
   if (ui.toast) html += '<div class="toast' + (ui.toastNew ? ' in' : '') + '" role="status">' + esc(ui.toast) + (ui.undo ? '<button data-a="undo">元に戻す</button>' : '') + '</div>';
   if (saveFailed) html += '<div class="savewarn" role="alert">この端末に保存できていません。空き容量やブラウザの設定を確認してください。</div>';   // a failed save must not be silent: what is on screen would otherwise vanish on the next open
+  const curT = ui.view === 'trip' ? trip() : null;
+  if (curT && curT.share && curT.share.deleted) html += '<div class="savewarn" role="alert">この旅行は削除されました。' + (curT.share.deleted.purgeAt ? 'あと' + Math.max(1, Math.ceil((curT.share.deleted.purgeAt - Date.now()) / 86400000)) + '日は元に戻せます。' : '') + '<button data-a="restore-trip">元に戻す</button><button data-a="keep-local">この端末だけに残す</button></div>';
   const depth = { home: 0, new: 1, trip: 1 }, key = ui.view === 'trip' && !trip() ? 'home' : ui.view, dv = lastView === null ? 0 : (depth[key] - depth[lastView]) || (key !== lastView ? 1 : 0);   // forward (+) / back (-) between screens
   const skipGo = ui.noGo; ui.noGo = false;   // a swipe back has already slid the screen away
   lastView = key;
@@ -3601,6 +3606,8 @@ document.addEventListener('click', e => {
   else if (a === 'share-stop'){ readSheet(); s.confirm = 'stop'; }
   else if (a === 'share-erase'){ readSheet(); s.confirm = 'erase'; }
   else if (a === 'share-stop-go'){ unshare(t); s.confirm = null; flash('この端末の共有をやめました'); }
+  else if (a === 'restore-trip'){ if (!t || !t.share || !t.share.deleted) return; const tk2 = t.share.token; Share.restore(tk2).then(() => { delete t.share.deleted; t.share.rev = 0; persist(); shareSync(t); flash('旅行を元に戻しました'); }, er => flash(Share.errText(er))); return; }
+  else if (a === 'keep-local'){ if (t && t.share){ unshare(t); render(); flash('この端末だけに残しました'); } return; }
   else if (a === 'share-erase-go'){
     const tk = t.share.token; s.confirm = null;
     Share.remove(tk).then(() => { const x = state.trips.filter(q => q.share && q.share.token === tk)[0]; if (x) unshare(x); render(); flash('共有を終了しました'); }, er => flash(Share.errText(er)));
