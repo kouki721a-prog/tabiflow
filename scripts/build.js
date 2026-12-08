@@ -11,6 +11,15 @@ if (window.TABIWARI && window.TABIWARI.legalReady) files.push('terms.html', 'pri
 
 fs.rmSync(out, { recursive: true, force: true });
 for (const f of files) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(out, f)); }
+// The service worker's VERSION is stamped from the contents of everything it caches, so a release can never
+// ship with a forgotten version bump (cache-first would keep people on the old app, silently).
+const crypto = require('crypto');
+const hash = crypto.createHash('sha256');
+for (const f of files.filter(f => f !== 'sw.js').sort()) { hash.update(f); hash.update(fs.readFileSync(path.join(out, f))); }
+const ver = 'tabiwari-' + hash.digest('hex').slice(0, 12);
+const swOut = path.join(out, 'sw.js');
+fs.writeFileSync(swOut, fs.readFileSync(swOut, 'utf8').replace(/const VERSION = '[^']*';/, "const VERSION = '" + ver + "';"));
+console.log('service worker version ' + ver);
 // Cloudflare header rules: a changed service worker or page must reach people quickly.
 fs.writeFileSync(path.join(out, '_headers'), [
   '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin',

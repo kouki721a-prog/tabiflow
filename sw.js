@@ -1,5 +1,5 @@
-/* Offline cache for the app shell. Bump VERSION when any cached file changes. API calls are never cached. */
-const VERSION = 'tabiwari-v222';
+/* Offline cache for the app shell. VERSION is stamped by scripts/build.js from the cached files' contents (never bump it by hand). API calls are never cached. */
+const VERSION = 'tabiwari-dev';   // replaced in dist/ by the build
 const FILES = ['./', './index.html', './config.js', './sync.js', './share.js', './line.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/line-login-icon.png'];
 const OPTIONAL = ['./icons/lp/save.png', './icons/lp/exp.png', './icons/lp/settle.png', './icons/lp/mission.png', './icons/lp/quest.png', './terms.html', './privacy.html', './legal.css'];   // optional: a missing one must not break the install

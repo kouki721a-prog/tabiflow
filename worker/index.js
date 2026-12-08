@@ -40,12 +40,13 @@ const ALTERS = [
 ];
 /* The schema is made on first use. It is NOT redone at every cold start: that was ~40 database queries, and a free-plan Worker may make only ~50 per request, so a cold start
    left too little for the request itself (sync failed). A fingerprint of SCHEMA + ALTERS is kept in meta; when it matches, one query is all a cold start costs. A changed list = a new fingerprint = the migration runs once. */
-const schemaVersion = (() => { const t = JSON.stringify([SCHEMA, ALTERS]); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 's' + h.toString(16); })();
+const schemaVersion = (() => { const t = JSON.stringify([SCHEMA, ALTERS, 'settlements-n-unique-1']); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 's' + h.toString(16); })();
 let ready = null;
 const ensure = env => ready || (ready = (async () => {
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema_v'").first(); if (r && r.v === schemaVersion) return; } catch (e) { /* a new database: there is no meta table yet */ }
   await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
   for (const [t, c] of ALTERS) await env.DB.prepare('ALTER TABLE ' + t + ' ADD COLUMN ' + c).run().catch(() => { /* the column already exists */ });
+  await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS settlements_trip_n ON settlements(trip_id, n)').run().catch(() => { /* a database that already holds duplicate round numbers keeps working without the index; applyOps renumbers new rounds */ });
   await env.DB.prepare("INSERT INTO meta(k, v) VALUES ('schema_v', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(schemaVersion).run();
 })().catch(e => { ready = null; throw e; }));
 
@@ -162,6 +163,17 @@ async function applyOps(env, req, id, ctx) {
       c.s + (ins.settlements || []).length > LIMITS.settlements || c.a + (ins.adjustments || []).length > LIMITS.adjustments) return reply({ error: 'limit' }, 413);
   } else if ((ins.members || []).length > LIMITS.members || (ins.expenses || []).length > LIMITS.expenses || (ins.paid || []).length > LIMITS.paid || (ins.received || []).length > LIMITS.received ||
       (ins.settlements || []).length > LIMITS.settlements || (ins.adjustments || []).length > LIMITS.adjustments) return reply({ error: 'limit' }, 413);
+
+  if (ins.settlements) {   // two people confirming a round at the same time both send the same n: renumber a colliding round to the next free number instead of storing two 第N回 (the round's id, which expenses point to, never changes)
+    const ex = await DB.prepare('SELECT id, n FROM settlements WHERE trip_id=?').bind(id).all();
+    const used = new Map(ex.results.map(r => [r.n, r.id]));
+    let max = ex.results.reduce((a, r) => Math.max(a, r.n), 0);
+    const seen = new Set();
+    for (const st of ins.settlements) {
+      if ((used.has(st.n) && used.get(st.n) !== st.id) || seen.has(st.n)) st.n = ++max;
+      seen.add(st.n); used.set(st.n, st.id);
+    }
+  }
 
   const S = [], P = s => DB.prepare(s);
   if (ins.trips) { const t = ins.trips[0]; S.push(P('INSERT OR IGNORE INTO trips(id,name,start_date,end_date,budget,rev,created_at,updated_at,caps) VALUES (?,?,?,?,?,1,?,?,?)').bind(id, t.name, t.start_date, t.end_date, t.budget, now, now, t.caps ? J(t.caps) : null)); }

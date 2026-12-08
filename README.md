@@ -22,4 +22,4 @@ npm run test:notify  # 通知（暗号化・購読・毎時の判定・配信を
 node test/launch-check.js   # 公開前の確認
 node icons/make.js   # icons/icon.svg からPNGアイコンを再生成（playwright必要）
 ```
-`index.html` / `sync.js` / `share.js` / `line.js` / `manifest.json` / アイコンを変えたら、`sw.js` の `VERSION` を上げること。
+`sw.js` の `VERSION` は、ビルド（`scripts/build.js`）がキャッシュ対象ファイルの内容から自動で付ける。手で上げる必要はない。
