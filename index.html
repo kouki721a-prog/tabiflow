@@ -77,6 +77,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
+@supports (height:100dvh){html,body{height:100dvh}}   /* the browser's toolbar shows and hides: 100% follows the tall state, 100dvh follows what is actually visible (the installed app has no toolbar, so both agree there) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* the same text size in the browser and on the home screen */
 /* shown while the page loads (plain HTML + CSS, no waiting); removed on the first render */
 #splash{position:fixed;inset:0;z-index:99;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .2s;opacity:0;animation:splash-in .15s .3s forwards}   /* invisible for the first 0.3s: a quick start never shows it */
 @keyframes splash-in{to{opacity:1}}
@@ -147,6 +149,7 @@ html,body{overscroll-behavior-x:none}
 .lineg:active::after{opacity:.3}   /* pressed only: black 30% (no hover shade) */
 .lineg img,.lineg span{position:relative;z-index:1}
 .lineg:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.install.first{border:1.5px solid var(--sun);background:var(--cream);padding:12px 14px}
 .install{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:10px;font-size:calc(13px*var(--ts))}
 .install .btn{width:auto;padding:8px 14px;font-size:calc(14px*var(--ts));flex:none}
 .install a.btn{text-decoration:none;text-align:center}
@@ -1295,7 +1298,7 @@ function tag(c){ return '<span class="tag" aria-hidden="true" style="--h:' + c[3
 let deferredInstall = null;
 const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
-function bannerDismissed(){ try { return localStorage.getItem('tabiwari.noinstall') === '1'; } catch(e){ return false; } }
+function bannerDismissed(){ try { const v = localStorage.getItem('tabiwari.noinstall'); if (v === '1') return true; const at = Number(v); return !!at && Date.now() - at < 7 * 86400000; } catch(e){ return false; } }   // closing the guidance hides it for 7 days, not forever: adding to the home screen is the first step we ask for
 /* "add to the home screen" guidance. Benefit first, then the way that fits this browser:
    in-app browser (LINE etc.) -> open it in Safari / Chrome; opened from the home screen -> no guidance, a "turn on notifications" button instead;
    Android/Chrome with beforeinstallprompt -> [追加する]; iPhone -> share button steps; anything else -> menu steps */
@@ -1304,7 +1307,16 @@ const inAppBrowserUA = ua => /\bLine\/|\bGSA\/|FBAN|FBAV|FB_IAB|Instagram|MicroM
 const inAppBrowser = () => !isStandalone() && inAppBrowserUA(navigator.userAgent);
 const chromeIntent = () => 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;end';
 const BENEFIT = 'ホーム画面に追加すると、すぐ開けて、前日のお知らせも届きます。';
-function installBanner(){
+function installBanner(first){
+  if (first && !isStandalone() && !inAppBrowser() && !bannerDismissed()){
+    const x = '<button class="x" data-a="dismiss-install" aria-label="案内を閉じる">' + icon('close', 18) + '</button>';
+    if (deferredInstall) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div></div><button class="btn" data-a="install">追加する</button>' + x + '</div>';
+    if (isIOS()) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">① 画面の下（または上）の共有ボタン <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> を押す<br>② 「ホーム画面に追加」を選ぶ</div></div>' + x + '</div>';
+    return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">ブラウザのメニューから、「ホーム画面に追加」または「アプリをインストール」を選びます。</div></div>' + x + '</div>';
+  }
+  return installBannerRest();
+}
+function installBannerRest(){
   if (isStandalone()){
     if (lineAcct.user && lineAcct.push && lineAcct.ntfHome === 'off')
       return '<div class="install"><div class="grow"><b>通知をオンにすると、前日のお知らせが届きます。</b></div><button class="btn" data-a="ntf-home">通知をオンにする</button></div>';
@@ -1794,7 +1806,7 @@ function viewHomeEmpty(){
     ['旅の道のり', 'ぜんぶ歩くと、金の判子', '積立から精算までの道のりが、地図になります。いまどこまで来たかが分かり、共有している友だちと、同じ進み具合を見られます。ぜんぶ達成すると、旅のまとめ画像に、金の判子が載ります。', 'quest', '道のりの画面。旅の完成度が60%。次の目標が出ている。', 329]];
   const feats = [['一部の人だけの割り勘', '人ごとに選べる'], ['割合・金額', '多め・少なめに'], ['レシートの写真', '店名と合計を読む'], ['受け取りの確認', '払った・受け取った'], ['変更の履歴', '誰がいつ'], ['まとめ画像', 'レシート風']];
   const steps = ['旅行をつくる（名前・日付・予算・メンバー）', '共有リンクを、LINEで友だちに送る', '旅行中は、払った人が記録する', '最後に「精算」を開いて、表示のとおりに送金する'];
-  const faq = [['料金は、かかりますか？', '無料で使えます。'], ['ログインやインストールは、必要ですか？', 'ブラウザで開くだけで、すぐ始められます。LINEでログインすると、精算のお知らせが、あなたのLINEに届き、端末を替えても旅行を戻せます。ホーム画面に追加すると、すぐ開けて、アプリの通知も届きます。'], ['お金を、アプリで送れますか？', '送れません。記録と計算だけです。送金は、いつものやり方で。'], ['データは、どこに保存されますか？', 'この端末に保存されます。LINEでログインすると、バックアップされて、端末を替えても戻せます。'], ['道のりやたびまるの成長は、友だちにも見えますか？', '道のりの進み具合は、共有している旅行なら、みんなに同じように見えます。たびまるの成長は、この端末にある旅行から数えるので、その人だけのものです。']];
+  const faq = [['料金は、かかりますか？', '無料で使えます。'], ['ログインやインストールは、必要ですか？', '必須ではありませんが、ホーム画面に追加するのがおすすめです。ブラウザで開くだけでも、すぐ始められます。LINEでログインすると、精算のお知らせが、あなたのLINEに届き、端末を替えても旅行を戻せます。ホーム画面に追加すると、すぐ開けて、アプリの通知も届きます。'], ['お金を、アプリで送れますか？', '送れません。記録と計算だけです。送金は、いつものやり方で。'], ['データは、どこに保存されますか？', 'この端末に保存されます。LINEでログインすると、バックアップされて、端末を替えても戻せます。'], ['道のりやたびまるの成長は、友だちにも見えますか？', '道のりの進み具合は、共有している旅行なら、みんなに同じように見えます。たびまるの成長は、この端末にある旅行から数えるので、その人だけのものです。']];
   let line = '';
   if (lineAcct.waiting) line = lineCard();
   else if (lineAcct.login && !lineAcct.user) line = '<div class="home0-line">' + (isStandalone() ? '<div class="sub sm">LINEでログインすると、通知とバックアップを使えます。</div>' : '') + '<button class="lineg sm" data-a="line-login"><img src="icons/line-login-icon.png" alt=""><span>LINEでログイン</span></button></div>';
@@ -1804,10 +1816,10 @@ function viewHomeEmpty(){
   const ticket = '<div class="lp-tk"><div class="lp-tk-top"><div class="lp-tk-hd" aria-hidden="true"><span>TRIP TICKET</span><span>SAMPLE</span></div><div class="lp-tk-grid">' + tf('name', '行き先', '箱根 1泊2日', '行き先を入れて、旅行をつくる') + tf('dates', '日程', '11/18 – 19', '日程を選んで、旅行をつくる') + tf('me', 'メンバー', 'あおい・けんた・みく', '名前を入れて、旅行をつくる') + tf('budget', '予算', '80,000円', '予算を入れて、旅行をつくる') + '</div></div>' +
     '<div class="lp-tk-bot" aria-hidden="true"><div><small>1人あたり</small><b>26,667円</b></div><i class="lp-bars"></i></div><span class="lp-tk-stamp" aria-hidden="true">初</span></div><div class="lp-hint">欄を押すと、あなたの旅行を、書き始められます。</div>';
   const topLine = lineAcct.login && !lineAcct.user && !lineAcct.waiting ? '<button class="lineg sm hd" data-a="line-login" aria-label="LINEでログイン"><img src="icons/line-login-icon.png" alt=""><span>LINEでログイン</span></button>' : '';
-  return '<div class="home0' + (isStandalone() ? ' sa' : '') + '">' + brandRow(topLine) + remoteCard() + installBanner() +
+  return '<div class="home0' + (isStandalone() ? ' sa' : '') + '">' + brandRow(topLine) + installBanner(true) + remoteCard() +
     '<div class="lp-hero' + hero.cls + '"' + hero.st + '><h2 class="lp-h">旅のお金を、片づけます。</h2><p class="lp-lead">友だちやパートナーとの国内旅行は、「いくら出したっけ」となりがちです。出発前の積立から、帰ったあとの精算まで、順に進められます。</p>' + ticket +
     '<button class="btn line" data-a="join-paste">友だちに招待された方は、こちら</button>' +
-    '<div class="home0-tags"><span>無料。ブラウザで開くだけで、使えます。</span><span>LINEでログインすると、精算のお知らせが届きます。</span></div></div>' +
+    '<div class="home0-tags"><span>無料。ホーム画面に追加すると、すぐ開けます。</span><span>LINEでログインすると、精算のお知らせが届きます。</span></div></div>' +
     '<section class="lp-sec"><div class="lp-hd"><h2>出発前から、帰ったあとまで</h2>' + ILL.train + '</div><div' + lpRv('rail', 'lp-rail', true) + '>' +
       stages.map(x => '<div' + lpRv('st' + x[0], 'lp-stage') + '><span class="n" aria-hidden="true">' + x[0] + '</span><small>' + x[1] + '</small><h3>' + x[2] + '</h3><p>' + x[3] + '</p><div class="lp-shot"><img src="icons/lp/' + x[4] + '.png" alt="' + x[5] + '" width="366" height="' + x[6] + '" loading="lazy"></div></div>').join('') + '</div></section>' +
     '<section class="lp-sec"><h2>記録するたびに、旅が進む</h2><p class="lp-sub">夕食を書いて［記録］を押すと、今日のミッションがひとつ進みます。</p><div class="lp-plain">' +
@@ -1876,7 +1888,7 @@ function homeListHtml(tab){   // the list under the tabs (also built for the tab
 function viewHome(){
   if (!state.trips.length) return viewHomeEmpty();
   const { now, past, tab } = homeSets();
-  const h = '<div class="brandrow"><h1 class="brand">Tabiflow</h1></div>' + homeTabs(now.length, past.length, tab) + remoteCard() + installBanner() + lineCard() + '<div class="hlist">' + homeListHtml(tab) + '</div>';
+  const h = '<div class="brandrow"><h1 class="brand">Tabiflow</h1></div>' + homeTabs(now.length, past.length, tab) + remoteCard() + installBannerRest() + lineCard() + '<div class="hlist">' + homeListHtml(tab) + '</div>';
   return '<div class="home1"><div>' + h + '</div></div><div class="fab hbar">' + growBtn() + gearBtn() + '<button class="btn" data-a="new">旅行をつくる</button></div>';   // v217: the mascot and the gear sit beside the main button, where the thumb is
 }
 
@@ -3430,7 +3442,7 @@ document.addEventListener('click', e => {
   else if (a === 'ntf-home'){ ntfOn().then(v => { lineAcct.ntfHome = v; render(); if (v === 'on') flash('通知をオンにしました'); }, er => { flash(er && er.status ? Line.errText(er) : '通知を設定できませんでした。もう一度お試しください。'); refreshNtfHome(); }); return; }
   else if (a === 'copy-site'){ const u = location.origin + '/'; try { navigator.clipboard.writeText(u).then(() => flash('リンクをコピーしました'), () => flash(u)); } catch(err){ flash(u); } return; }
   else if (a === 'install'){ if (deferredInstall){ deferredInstall.prompt(); deferredInstall = null; } }
-  else if (a === 'dismiss-install'){ try { localStorage.setItem('tabiwari.noinstall', '1'); } catch(err){} }
+  else if (a === 'dismiss-install'){ try { localStorage.setItem('tabiwari.noinstall', String(Date.now())); } catch(err){} render(); return; }
   else if (a === 'draft-me-edit'){ if (ui.draft){ ui.draft.editMe = true; if (!ui.draft.me.trim()) ui.draft.me = lineName(); } }
   else if (a === 'new'){ ui.view = 'new'; ui.draft = newDraft(); }
   else if (a === 'new-focus'){ ui.view = 'new'; ui.draft = newDraft(); ui.newFocus = el.getAttribute('data-v'); }   // v211: from the sample ticket on the first page: the form opens with that field ready to type in
