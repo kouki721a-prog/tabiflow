@@ -173,22 +173,22 @@ html,body{overscroll-behavior-x:none}
 .brandact{display:flex;align-items:center;gap:8px}.lineg.sm.hd{width:auto;height:34px;font-size:calc(12.5px*var(--ts));border-radius:6px}.lineg.sm.hd img{width:34px;height:34px}.lineg.sm.hd span{padding:0 12px}
 .home0>*{flex:none}
 /* the first page (no trip yet): a page to read, not one screen. Hero, the three moments with real screens, the settle-up features, notifications, how to start, FAQ. */
-.lp-hero{padding:10px 0 0;overflow-x:clip}   /* tightened (with the ticket's and the tags' margins below) so the sample ticket reaches the first screen even under the install banner */
+.lp-hero{padding:20px 0 6px;overflow-x:clip}
 .lp-eye{font-family:var(--mono);font-size:calc(11px*var(--ts));letter-spacing:.14em;color:var(--sub);text-transform:uppercase}
 .lp-h{font-size:min(calc(29px*var(--ts)),calc((100vw - 32px) / 12.4 * var(--ts)));white-space:nowrap;line-height:1.4;margin:6px 0 10px;font-weight:700}.lp-br:first-of-type{display:none}   /* the first break is not needed: two lines on a normal phone */
 @media (max-height:640px){.lp-lead{display:none}.lp-h{margin-bottom:12px}}
-.lp-lead{color:var(--sub);font-size:calc(14px*var(--ts));line-height:1.7;margin:0 0 10px}
-.home0-tags{text-align:left;color:var(--sub);font-size:calc(12.5px*var(--ts));margin:10px 0 10px}.home0-tags span{display:block;line-height:1.7}   /* two short lines; on a narrow screen the second one may wrap */
+.lp-lead{color:var(--sub);font-size:calc(14px*var(--ts));line-height:1.7;margin:0 0 16px}
+.home0-tags{text-align:left;color:var(--sub);font-size:calc(12.5px*var(--ts));margin:12px 0 22px}.home0-tags span{display:block;line-height:1.7}   /* two short lines; on a narrow screen the second one may wrap */
 /* the sample trip ticket in the hero: cream paper, a perforation with a notch at both ends, a barcode, and a pressed stamp */
 .lp-tk{position:relative;background:var(--cream);color:var(--ink);border-radius:14px;margin:6px 0 4px;box-shadow:0 1px 0 var(--dash)}
 .lp-tk-top{padding:16px 18px 14px}.lp-tk-hd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:calc(11px*var(--ts));letter-spacing:.14em;color:var(--sub);margin-bottom:12px}
 .lp-tk-grid{display:grid;grid-template-columns:1fr auto;gap:12px 16px}.lp-tk small{display:block;font-family:var(--mono);font-size:calc(11px*var(--ts));letter-spacing:.12em;color:var(--sub)}.lp-tk b{font-size:calc(17px*var(--ts));font-weight:700;font-variant-numeric:tabular-nums}
-.lp-tk{margin-top:12px}.lp-f{display:block;width:100%;min-width:0;min-height:44px;margin:-4px -6px;padding:4px 6px;text-align:left;border-radius:10px;color:inherit}.lp-f b{display:inline-block;white-space:nowrap;border-bottom:1.5px dashed var(--dash);padding-bottom:2px}.lp-f:active{background:color-mix(in srgb,var(--sun) 20%,transparent)}.lp-hint{margin:8px 0 16px;text-align:center;font-size:calc(12.5px*var(--ts));color:var(--sub)}   /* v211 */
+.lp-tk{margin-top:26px}.lp-f{display:block;width:100%;min-width:0;min-height:44px;margin:-4px -6px;padding:4px 6px;text-align:left;border-radius:10px;color:inherit}.lp-f b{display:inline-block;white-space:nowrap;border-bottom:1.5px dashed var(--dash);padding-bottom:2px}.lp-f:active{background:color-mix(in srgb,var(--sun) 20%,transparent)}.lp-hint{margin:8px 0 16px;text-align:center;font-size:calc(12.5px*var(--ts));color:var(--sub)}   /* v211 */
 .lp-tk-bot{position:relative;border-top:2px dashed var(--dash);padding:14px 18px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .lp-tk-bot:before,.lp-tk-bot:after{content:"";position:absolute;top:-11px;width:11px;height:22px;background:var(--paper)}.lp-tk-bot:before{left:0;border-radius:0 11px 11px 0}.lp-tk-bot:after{right:0;border-radius:11px 0 0 11px}   /* half discs, inside the ticket: nothing sticks out sideways */
 .lp-bars{display:block;flex:1;max-width:150px;height:32px;opacity:.85;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 6px,transparent 6px 10px,var(--ink) 10px 14px,transparent 14px 17px,var(--ink) 17px 19px,transparent 19px 22px)}
 .lp-tk-stamp{position:absolute;right:16px;top:-16px;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:calc(24px*var(--ts));color:#0f2742;border:2.5px solid #0f2742;background:radial-gradient(circle at 35% 30%,#ffe08a,#ffc83d);transform:rotate(10deg);box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}.lp-tk-stamp:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px dashed #0f2742;opacity:.5}
-.lp-sec{padding:34px 0 4px}.home0 .lp-sec:first-of-type{padding-top:20px}   /* the first section follows the hero closely; the gap there read as a blank band */.lp-sec h2{font-size:calc(20px*var(--ts));margin:2px 0 6px;font-weight:700}.lp-sub{font-size:calc(13px*var(--ts));color:var(--sub);margin:0 0 14px}
+.lp-sec{padding:34px 0 4px}.lp-sec h2{font-size:calc(20px*var(--ts));margin:2px 0 6px;font-weight:700}.lp-sub{font-size:calc(13px*var(--ts));color:var(--sub);margin:0 0 14px}
 /* the route: a dashed line with a numbered stop for each moment of the trip */
 .lp-rail{position:relative;margin-top:16px;padding-left:42px}.lp-rail:before{content:"";position:absolute;left:14px;top:8px;bottom:8px;border-left:2px dashed var(--dash)}
 .lp-stage{position:relative;margin-bottom:26px}.lp-stage .n{position:absolute;left:-39px;top:0;width:24px;height:24px;border-radius:50%;background:var(--sun);color:var(--sun-ink);font-weight:700;font-size:12px;display:grid;place-items:center;border:2px solid var(--paper);box-shadow:0 0 0 2px var(--ink)}
@@ -1805,7 +1805,7 @@ function viewHomeEmpty(){
   const play = [['今日のミッション', '毎日の、小さな目標', '今日の1件を記録する。今日の目安のなかにおさめる。新しいカテゴリを記録する。続けると、連続の炎がともります。', 'mission', 'ミッションの画面。2日連続。今日のミッションが2つ済んでいる。', 552],
     ['旅の道のり', 'ぜんぶ歩くと、金の判子', '積立から精算までの道のりが、地図になります。いまどこまで来たかが分かり、共有している友だちと、同じ進み具合を見られます。ぜんぶ達成すると、旅のまとめ画像に、金の判子が載ります。', 'quest', '道のりの画面。旅の完成度が60%。次の目標が出ている。', 329]];
   const feats = [['一部の人だけの割り勘', '人ごとに選べる'], ['割合・金額', '多め・少なめに'], ['レシートの写真', '店名と合計を読む'], ['受け取りの確認', '払った・受け取った'], ['変更の履歴', '誰がいつ'], ['まとめ画像', 'レシート風']];
-  const steps = ['旅行をつくる（名前・日付・予算・メンバー）', '共有リンクを、LINEで友だちに送る', '旅行中は、払った人が記録する', '最後に「精算」を開いて、表示のとおりに送金する'];
+  const steps = ['旅行をつくる（名前・日付・予算）', '共有リンクを、LINEで友だちに送る（メンバーは、リンクから参加します）', '旅行中は、払った人が記録する', '最後に「精算」を開いて、表示のとおりに送金する'];
   const faq = [['料金は、かかりますか？', '無料で使えます。'], ['ログインやインストールは、必要ですか？', '必須ではありませんが、ホーム画面に追加するのがおすすめです。ブラウザで開くだけでも、すぐ始められます。LINEでログインすると、精算のお知らせが、あなたのLINEに届き、端末を替えても旅行を戻せます。ホーム画面に追加すると、すぐ開けて、アプリの通知も届きます。'], ['お金を、アプリで送れますか？', '送れません。記録と計算だけです。送金は、いつものやり方で。'], ['データは、どこに保存されますか？', 'この端末に保存されます。LINEでログインすると、バックアップされて、端末を替えても戻せます。'], ['道のりやたびまるの成長は、友だちにも見えますか？', '道のりの進み具合は、共有している旅行なら、みんなに同じように見えます。たびまるの成長は、この端末にある旅行から数えるので、その人だけのものです。']];
   let line = '';
   if (lineAcct.waiting) line = lineCard();
