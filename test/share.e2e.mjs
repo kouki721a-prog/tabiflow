@@ -113,7 +113,8 @@ try {
 
   // ---------- A ends sharing for everyone: B is told, keeps a local copy
   await A.p.click('[data-a=settings]'); await A.p.click('[data-a=share-more]'); await A.p.click('[data-a=share-erase]'); await A.p.click('[data-a=share-erase-go]'); await see(A.p, '共有を終了しました');
-  await refresh(Bp.p); await see(Bp.p, '共有が終了しました'); await see(Bp.p, 'コーヒー'); await gone(Bp.p, '共有中');
+  await refresh(Bp.p); await see(Bp.p, '削除されました'); await see(Bp.p, 'コーヒー');   // B keeps the local copy and is offered the restore
+  await Bp.p.click('[data-a=restore-trip]'); await see(Bp.p, '元に戻しました');   // anyone with the link can undo the delete within 7 days
 
   // ---------- "invite a friend" on the home screen: only while I am the only member; it makes the share link and opens LINE with the message ready
   await A.p.route('https://line.me/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>LINE</title>' }));

@@ -37,10 +37,11 @@ const ALTERS = [
   ['users', 'over_notif INTEGER NOT NULL DEFAULT 1'], ['users', 'pic_share INTEGER NOT NULL DEFAULT 1'], ['users', 'friend_flag INTEGER NOT NULL DEFAULT 0'], ['users', 'friend_changed INTEGER'], ['users', 'friend_checked_at INTEGER'],   // official-account friend state, saved at login
   ['users', 'adv_notif INTEGER NOT NULL DEFAULT 0'], ['users', 'sv_notif INTEGER NOT NULL DEFAULT 1'],
   ['savings', 'log TEXT']   // 積立の履歴 (JSON list of { id, a, d, by }); the total (amount) stays the truth. NULL = never logged (an older app only writes the total)
+  ,['trips', 'deleted_at INTEGER']   // ゴミ箱: when the shared trip was deleted (ms epoch); NULL = alive. The rows stay for TRASH_DAYS, then the daily purge wipes them
 ];
 /* The schema is made on first use. It is NOT redone at every cold start: that was ~40 database queries, and a free-plan Worker may make only ~50 per request, so a cold start
    left too little for the request itself (sync failed). A fingerprint of SCHEMA + ALTERS is kept in meta; when it matches, one query is all a cold start costs. A changed list = a new fingerprint = the migration runs once. */
-const schemaVersion = (() => { const t = JSON.stringify([SCHEMA, ALTERS, 'settlements-n-unique-1']); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 's' + h.toString(16); })();
+const schemaVersion = (() => { const t = JSON.stringify([SCHEMA, ALTERS, 'settlements-n-unique-1', 'trip-trash-1']); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 's' + h.toString(16); })();
 let ready = null;
 const ensure = env => ready || (ready = (async () => {
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema_v'").first(); if (r && r.v === schemaVersion) return; } catch (e) { /* a new database: there is no meta table yet */ }
@@ -51,6 +52,8 @@ const ensure = env => ready || (ready = (async () => {
 })().catch(e => { ready = null; throw e; }));
 
 const LIMITS = { members: 12, expenses: 2000, settlements: 100, adjustments: 2000, paid: 500, received: 500, body: 256 * 1024, opsPerRequest: 400 };
+const TRASH_DAYS = 7, TRASH_MS = TRASH_DAYS * 86400000;   // a deleted shared trip can be restored for this long
+const deletedReply = tr => reply({ error: 'deleted', deleted_at: tr.deleted_at, purge_at: tr.deleted_at + TRASH_MS }, 410);
 const WRITES_PER_10MIN = 300, CREATES_PER_DAY = 20, RETENTION_DAYS = 400;
 
 const CATS = new Set(['transport', 'stay', 'food', 'sight', 'gift', 'other']);
@@ -124,6 +127,7 @@ const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 async function getTrip(env, id, rev) {
   const tr = await env.DB.prepare('SELECT * FROM trips WHERE id=?').bind(id).first();
   if (!tr) return reply({ error: 'not_found' }, 404);
+  if (tr.deleted_at) return deletedReply(tr);
   if (rev && Number(rev) === tr.rev) return reply({ unchanged: true, rev: tr.rev });
   const [m, e, p, rc, s, st, ad] = await env.DB.batch([
     env.DB.prepare('SELECT id,name,position,note FROM members WHERE trip_id=? ORDER BY position, id').bind(id),
@@ -152,8 +156,9 @@ async function applyOps(env, req, id, ctx) {
   const { ins, upd, del } = v;
   const DB = env.DB, now = Date.now();
 
-  const tr = await DB.prepare('SELECT rev FROM trips WHERE id=?').bind(id).first();
+  const tr = await DB.prepare('SELECT rev, deleted_at FROM trips WHERE id=?').bind(id).first();
   if (!tr && !ins.trips) return reply({ error: 'not_found' }, 404);
+  if (tr && tr.deleted_at) return deletedReply(tr);
   if (!tr && await limited(env, req, 'c', CREATES_PER_DAY, 86400)) return reply({ error: 'rate_limited' }, 429);
   if (await limited(env, req, 'w', WRITES_PER_10MIN, 600)) return reply({ error: 'rate_limited' }, 429);
 
@@ -245,11 +250,24 @@ export default {
       const id = await sha256hex(m[1]);
       if (url.pathname === '/api/trip' && req.method === 'GET') return await getTrip(env, id, url.searchParams.get('rev'));
       if (url.pathname === '/api/ops' && req.method === 'POST') return await applyOps(env, req, id, ctx);
-      if (url.pathname === '/api/reach' && req.method === 'GET') { if (!(await env.DB.prepare('SELECT 1 AS x FROM trips WHERE id=?').bind(id).first())) return reply({ error: 'not_found' }, 404); return reply({ reachable: await reachable(env, id) }); }   // which members can get 精算のお知らせ
-      if (url.pathname === '/api/pics' && req.method === 'GET') { if (!(await env.DB.prepare('SELECT 1 AS x FROM trips WHERE id=?').bind(id).first())) return reply({ error: 'not_found' }, 404); return reply({ pics: await pictures(env, id) }); }   // LINE profile pictures of the members who are signed in and share theirs
-      if (url.pathname === '/api/trip' && req.method === 'DELETE') {
+      if (url.pathname === '/api/reach' && req.method === 'GET') { const tr = await env.DB.prepare('SELECT deleted_at FROM trips WHERE id=?').bind(id).first(); if (!tr) return reply({ error: 'not_found' }, 404); if (tr.deleted_at) return deletedReply(tr); return reply({ reachable: await reachable(env, id) }); }   // which members can get 精算のお知らせ
+      if (url.pathname === '/api/pics' && req.method === 'GET') { const tr = await env.DB.prepare('SELECT deleted_at FROM trips WHERE id=?').bind(id).first(); if (!tr) return reply({ error: 'not_found' }, 404); if (tr.deleted_at) return deletedReply(tr); return reply({ pics: await pictures(env, id) }); }   // LINE profile pictures of the members who are signed in and share theirs
+      if (url.pathname === '/api/trip' && req.method === 'DELETE') {   // ゴミ箱へ: the rows stay for TRASH_DAYS so anyone with the link can undo an accidental (or malicious) delete; the daily purge wipes them for real
         if (await limited(env, req, 'w', WRITES_PER_10MIN, 600)) return reply({ error: 'rate_limited' }, 429);
-        await env.DB.batch(wipe(env.DB, id)); return reply({ ok: true });
+        const tr = await env.DB.prepare('SELECT deleted_at FROM trips WHERE id=?').bind(id).first();
+        if (!tr) return reply({ ok: true });
+        const at = tr.deleted_at || Date.now();
+        if (!tr.deleted_at) await env.DB.prepare('UPDATE trips SET deleted_at=?2, updated_at=?2 WHERE id=?1').bind(id, at).run();
+        return reply({ ok: true, deleted: true, purge_at: at + TRASH_MS });
+      }
+      if (url.pathname === '/api/trip/restore' && req.method === 'POST') {
+        if (await limited(env, req, 'w', WRITES_PER_10MIN, 600)) return reply({ error: 'rate_limited' }, 429);
+        const tr = await env.DB.prepare('SELECT rev, deleted_at FROM trips WHERE id=?').bind(id).first();
+        if (!tr) return reply({ error: 'not_found' }, 404);
+        if (!tr.deleted_at) return reply({ ok: true, rev: tr.rev });
+        await env.DB.prepare('UPDATE trips SET deleted_at=NULL, rev = rev + 1, updated_at=?2 WHERE id=?1').bind(id, Date.now()).run();
+        const after = await env.DB.prepare('SELECT rev FROM trips WHERE id=?').bind(id).first();
+        return reply({ ok: true, rev: after ? after.rev : 0 });
       }
       return reply({ error: 'not_found' }, 404);
     } catch (e) {
@@ -269,6 +287,8 @@ export default {
     await env.DB.prepare('DELETE FROM hits WHERE t < ?').bind(Math.floor(now / 1000) - 2 * 86400).run();
     await purgeAccountData(env, Math.floor(now / 1000));
     await purgeContacts(env, Math.floor(now / 1000)).catch(() => {});
+    const trashed = await env.DB.prepare('SELECT id FROM trips WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT 200').bind(now - TRASH_MS).all();
+    for (const r of trashed.results) await env.DB.batch(wipe(env.DB, r.id));
     const old = await env.DB.prepare('SELECT id FROM trips WHERE updated_at < ? LIMIT 200').bind(now - RETENTION_DAYS * 86400000).all();
     for (const r of old.results) await env.DB.batch(wipe(env.DB, r.id));
   }
