@@ -146,6 +146,10 @@ try {
       { kind: 'insert', table: 'settlements', rows: [{ ...S1, id: 'r9', at: 'yesterday' }] }, { kind: 'insert', table: 'adjustments', rows: [{ id: 'j9', settle_id: null, nets: { m1: 1.5 }, at: '2026-11-11' }] },
       { kind: 'insert', table: 'adjustments', rows: [{ id: 'j9', settle_id: null, nets: [1], at: '2026-11-11' }] }, { kind: 'update', table: 'settlements', row: S1 }, { kind: 'insert', table: 'expenses', rows: [exp('e9', { settle_id: 'bad id' })] }])
       assert.strictEqual((await ops(T, [bad])).status, 400, JSON.stringify(bad));
+    // two people confirming at the same time send the same round number: the second round is renumbered, never a duplicate 第N回
+    r = await ops(T, [{ kind: 'insert', table: 'settlements', rows: [{ id: 'r3', n: 2, at: '2026-11-13', total: 100, transfers: [] }] }]);
+    assert.strictEqual(r.status, 200); gg = (await call(T, 'GET', '/api/trip')).body.trip;
+    assert.deepStrictEqual(gg.settlements.map(x => [x.id, x.n]), [['r1', 1], ['r2', 2], ['r3', 3]], 'a colliding round number is moved to the next free one');
     // limits and clean-up
     assert.strictEqual((await call(T, 'DELETE', '/api/trip')).status, 200); assert.strictEqual((await call(T, 'GET', '/api/trip')).status, 404); }
 

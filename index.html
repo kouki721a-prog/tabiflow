@@ -419,6 +419,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .fab.hbar{display:flex;align-items:center;gap:10px;box-shadow:none}.hbar .iconbtn,.hbar .maru-btn{width:52px;height:52px;margin:0;box-shadow:0 4px 12px rgba(0,0,0,.12)}.hbar .btn{flex:1;min-width:0;box-shadow:0 8px 20px rgba(0,0,0,.22)}   /* v217: the bar is the fixed part; the button inside keeps its own shadow */
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) * .5 + 14px);width:calc(100% - 32px);max-width:488px;box-shadow:0 8px 20px rgba(0,0,0,.22);z-index:10}
 .toast button{margin-left:14px;color:#fff;text-decoration:underline;font-weight:700;font-size:calc(14px*var(--ts))}
+.savewarn{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--bad);color:var(--paper);padding:10px 16px;border-radius:14px;font-size:calc(13px*var(--ts));font-weight:600;line-height:1.5;z-index:41;max-width:calc(100vw - 32px);width:max-content}
 .toast{display:flex;align-items:center;max-width:calc(100vw - 32px);width:max-content;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 100px);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:22px;line-height:1.5;font-size:calc(14px*var(--ts));font-weight:500;z-index:40}
 .chgtag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);border-radius:99px;font-size:calc(11px*var(--ts));font-weight:500;color:var(--sub);vertical-align:middle}.elog{margin:12px 2px 0;font-size:calc(12.5px*var(--ts));line-height:1.75;color:var(--sub)}.elog b{color:var(--ink);font-weight:600}
 .hint{margin:6px 4px 8px;font-size:calc(12.5px*var(--ts));line-height:1.55;color:var(--sub);display:flex;justify-content:space-between;align-items:center;gap:8px}.hint .link{width:auto;flex:none;padding:6px 8px;font-size:calc(12.5px*var(--ts));font-weight:700;color:var(--ink)}
@@ -596,7 +597,7 @@ textarea.copybox{width:100%;height:110px;font:inherit;font-size:calc(14px*var(--
   .iconbtn:active,.tab:active,.plus:active{transform:scale(.92)}
   .fab{transition:transform .12s ease-out}.fab:active{transform:translateX(-50%) scale(.97)}.fab.hbar:active{transform:translateX(-50%)}.hbar .btn{transition:transform .12s ease-out}.hbar .btn:active{transform:scale(.97)}
   .btn:disabled:active{transform:none}
-  #app.go-f>:not(.nav):not(.fab):not(.toast):not(.sheet-bg){animation:slL .28s var(--ease)}#app.go-b>:not(.nav):not(.fab):not(.toast):not(.sheet-bg){animation:slR .28s var(--ease)}   /* a move between screens: forward comes in from the right, back from the left */
+  #app.go-f>:not(.nav):not(.fab):not(.toast):not(.sheet-bg):not(.savewarn){animation:slL .28s var(--ease)}#app.go-b>:not(.nav):not(.fab):not(.toast):not(.sheet-bg):not(.savewarn){animation:slR .28s var(--ease)}   /* a move between screens: forward comes in from the right, back from the left */
   .item.fresh{animation:fresh .6s var(--ease)}
   .xfer.pop{animation:payRow .7s var(--ease)}.xfer.pop .paidbtn svg{animation:payCheck .5s cubic-bezier(.34,1.56,.64,1)}.xfer.pop .avs,.xfer.pop .names,.xfer.pop .amt{animation:payFade .5s var(--ease)}
   @keyframes payRow{0%{background:rgba(23,137,92,.28)}100%{background:transparent}}@keyframes payCheck{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}@keyframes payFade{from{opacity:1}to{opacity:.5}}
@@ -1230,7 +1231,8 @@ function load(){
   s.trips.forEach(t => { t.paid = t.paid || {}; t.received = t.received || {}; t.savings = t.savings || {}; t.settlements = t.settlements || []; t.adjustments = t.adjustments || []; });
   return s;
 }
-function persist(){ memories[KEY] = state; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+let saveFailed = false;   // set when this device refuses the save (full storage, private mode): shown on every render until a save succeeds
+function persist(){ memories[KEY] = state; try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch(e){ saveFailed = true; } }
 function save(){ persist(); if (state.trips.some(t => t.share)) shareSoon(); if (lineAcct.user) bkSoon(); }
 
 let state = load();
@@ -1631,6 +1633,7 @@ function render(){
   let html = ui.view === 'home' ? viewHome() : ui.view === 'new' ? viewNew() : viewTrip();
   if (ui.sheet) html += viewSheet();
   if (ui.toast) html += '<div class="toast' + (ui.toastNew ? ' in' : '') + '" role="status">' + esc(ui.toast) + (ui.undo ? '<button data-a="undo">元に戻す</button>' : '') + '</div>';
+  if (saveFailed) html += '<div class="savewarn" role="alert">この端末に保存できていません。空き容量やブラウザの設定を確認してください。</div>';   // a failed save must not be silent: what is on screen would otherwise vanish on the next open
   const depth = { home: 0, new: 1, trip: 1 }, key = ui.view === 'trip' && !trip() ? 'home' : ui.view, dv = lastView === null ? 0 : (depth[key] - depth[lastView]) || (key !== lastView ? 1 : 0);   // forward (+) / back (-) between screens
   const skipGo = ui.noGo; ui.noGo = false;   // a swipe back has already slid the screen away
   lastView = key;
