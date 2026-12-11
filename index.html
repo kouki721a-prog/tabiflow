@@ -1311,7 +1311,7 @@ function installBanner(first){
   if (first && !isStandalone() && !inAppBrowser() && !bannerDismissed()){
     const x = '<button class="x" data-a="dismiss-install" aria-label="案内を閉じる">' + icon('close', 18) + '</button>';
     if (deferredInstall) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div></div><button class="btn" data-a="install">追加する</button>' + x + '</div>';
-    if (isIOS()) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">① 画面の下（または上）の共有ボタン <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> を押す<br>② 「ホーム画面に追加」を選び、「Webアプリとして開く」はオンのまま追加する</div></div>' + x + '</div>';
+    if (isIOS()) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">共有 <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> →「ホーム画面に追加」（「Webアプリとして開く」はオンのまま）</div></div>' + x + '</div>';
     return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">ブラウザのメニューから、「ホーム画面に追加」または「アプリをインストール」を選びます。</div></div>' + x + '</div>';
   }
   return installBannerRest();
@@ -1331,7 +1331,7 @@ function installBannerRest(){
   const x = '<button class="x" data-a="dismiss-install" aria-label="案内を閉じる">' + icon('close', 18) + '</button>';
   const head = '<b>' + BENEFIT + '</b>';
   if (deferredInstall) return '<div class="install"><div class="grow">' + head + '</div><button class="btn" data-a="install">追加する</button>' + x + '</div>';
-  if (isIOS()) return '<div class="install"><div class="grow">' + head + '<div class="sub sm howto" style="margin-top:2px">画面の下（または上）の共有ボタン <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> →「ホーム画面に追加」（「Webアプリとして開く」はオンのまま）</div></div>' + x + '</div>';
+  if (isIOS()) return '<div class="install"><div class="grow">' + head + '<div class="sub sm howto" style="margin-top:2px">共有 <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> →「ホーム画面に追加」（「Webアプリとして開く」はオンのまま）</div></div>' + x + '</div>';
   return '<div class="install"><div class="grow">' + head + '<div class="sub sm howto" style="margin-top:2px">ブラウザのメニューから、「ホーム画面に追加」または「アプリをインストール」を選びます。</div></div>' + x + '</div>';
 }
 async function refreshNtfHome(){
