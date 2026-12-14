@@ -971,6 +971,12 @@ function expenseChanged(a, b){
 function prevOf(old){ return { amount: old.amount, payer: old.payer, split: old.split.slice() }; }
 /* ---- stamps (v146): ten stamps worked out from the trip's own data every time. Nothing new is saved, so sharing, sync and backups are not affected. ---- */
 const payKey = (n, p) => { const b = p.from + '-' + p.to + '-' + p.amount; return n === 1 ? b : n + ':' + b; };   // round 1 keeps the old key format, so earlier checkmarks still count
+/* A transfer that was marked 済み at another amount (the amount is part of the key, so a changed amount drops the check): the amount it was marked at, else 0. Read from the keys that are already stored; nothing new is saved. */
+function paidBefore(paid, n, p){
+  const pre = (n === 1 ? '' : n + ':') + p.from + '-' + p.to + '-'; let best = 0;
+  Object.keys(paid || {}).forEach(function(k){ if (!paid[k] || k.indexOf(pre) !== 0) return; const rest = k.slice(pre.length); if (!/^\d+$/.test(rest)) return; const a = Number(rest); if (a !== p.amount && a > best) best = a; });
+  return best;
+}
 var STAMPS = [['food', '食', '食事'], ['transport', '交', '交通'], ['stay', '宿', '宿泊'], ['sight', '遊', '観光'], ['gift', '土', 'お土産'], ['first', '初', 'はじめの記録'], ['all', '割', 'みんなで割り勘'], ['save', '積', '積立が目標に'], ['settle', '精', '精算を確定'], ['paid', '済', 'みんな払い終えた']];
 /* -> [{ id, k (the character), name, on, date ('YYYY-MM-DD' or null) }] in a fixed order */
 function stampsOf(t){
@@ -2635,7 +2641,7 @@ function xferList(t, pays, n){
   const row = (p, grouped) => { const k = payKey(n, p), on = !!t.paid[k];
     return '<div class="xfer ' + (on ? 'done' : '') + (on && ui.justPaid === k ? ' pop' : '') + '"><span class="avs">' + av(t, p.from) + '</span>' +
       '<div class="names"><span class="nm">' + (grouped ? esc(nameOf(t, p.from)) : esc(nameOf(t, p.from)) + ' → ' + esc(nameOf(t, p.to))) + '</span></div><div class="amt">' + yen(p.amount) + '</div>' +
-      '<button class="paidbtn ' + (on ? 'on' : '') + '" data-a="toggle-paid" data-k="' + esc(k) + '" aria-label="' + (on ? '済みを取り消す' : '済みにする') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? icon('check', 14) + '済み' : '<span class="ring" aria-hidden="true"></span>済み') + '</button>' + recvLine(t, p, k) + '</div>'; };
+      '<button class="paidbtn ' + (on ? 'on' : '') + '" data-a="toggle-paid" data-k="' + esc(k) + '" aria-label="' + (on ? '済みを取り消す' : '済みにする') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? icon('check', 14) + '済み' : '<span class="ring" aria-hidden="true"></span>済み') + '</button>' + recvLine(t, p, k) + (on ? '' : (pb => pb ? '<div class="rline"><span>' + yen(pb) + 'で済みにしていました。金額が変わったので、もう一度、確認してください。</span></div>' : '')(paidBefore(t.paid, n, p))) + '</div>'; };
   return order.map(to => { const g = by[to];
     return (g.length > 1 ? '<div class="xgroup"><div class="xhead"><span>' + esc(nameOf(t, to)) + 'さんへ</span><span>合計 ' + yen(g.reduce((a, p) => a + p.amount, 0)) + '</span></div><div class="list">' + g.map(p => row(p, true)).join('') + '</div></div>'
       : '<div class="list xl">' + row(g[0], false) + '</div>') + noteLine(t, to); }).join('');

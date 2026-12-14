@@ -555,6 +555,13 @@ try {
       await q.evaluate(() => { ui.tab = 'settle'; render(); }); assert.strictEqual(await q.locator('[data-a=invite]').count(), 0, 'not on the settle tab');
       await q.evaluate(() => { const t = state.trips[0]; t.start = addDays(todayStr(), -5); t.end = addDays(todayStr(), -3); ui.tab = 'exp'; render(); }); assert.strictEqual(await q.locator('[data-a=invite]').count(), 0, 'a finished trip: no invite button'); await c9.close(); }
 
+    // 済み marked at one amount, then the amount changed: the check is off, and one line says why (read from the stored keys); marking it again clears the line
+    for (const w of [390, 320]) { const c10 = await b.newContext({ viewport: { width: w, height: 720 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c10.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      await q.evaluate(() => { const d = todayStr(), ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })), ex = (id, amount) => ({ id, title: '宿', amount, payer: 'm0', cat: 'stay', date: d, split: ['m0', 'm1', 'm2'] }); state.trips = [{ id: 't1', name: '福岡', start: addDays(d, -1), end: addDays(d, 1), budget: 80000, members: ms, expenses: [ex('e1', 9000), ex('e2', 1500)], adjustments: [], settlements: [], paid: { 'm1-m0-3000': true }, received: {}, savings: {}, savelog: {} }]; ui.tripId = 't1'; ui.view = 'trip'; ui.tab = 'settle'; ui.sheet = null; render(); });
+      const notes = await q.locator('.rline').allInnerTexts(); assert.deepStrictEqual(notes.map(x => x.trim()), ['3,000円で済みにしていました。金額が変わったので、もう一度、確認してください。'], 'one note, for the transfer that was marked (' + w + ')');
+      assert.ok(await q.evaluate(() => [...document.querySelectorAll('.rline span')].every(r => r.scrollWidth <= r.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth)), 'the note fits the width');
+      await q.locator('.xfer', { hasText: 'けんた' }).locator('[data-a=toggle-paid]').click(); await q.waitForTimeout(200); assert.strictEqual(await q.locator('.rline', { hasText: '済みにしていました' }).count(), 0, 'marked again: the note is gone'); await c10.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
