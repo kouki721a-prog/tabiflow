@@ -63,7 +63,7 @@ try {
   await p.click('[data-a=home]'); await p.waitForSelector('.home1'); await p.waitForTimeout(350);   // the slide between screens has ended
   { const m = await p.evaluate(() => { const g = document.querySelector('[data-a=app-settings]').getBoundingClientRect(), gb = document.querySelector('.gbtn').getBoundingClientRect(), nw = document.querySelector('.hbar [data-a=new]').getBoundingClientRect(), h = document.querySelector('.brand').getBoundingClientRect(); return { top: !!document.querySelector('.brandrow [data-a=app-settings], .brandrow .gbtn'), gearInBar: !!document.querySelector('.hbar [data-a=app-settings]'), maruInBar: !!document.querySelector('.hbar .gbtn'), sameRow: Math.abs((g.top + g.bottom) / 2 - (nw.top + nw.bottom) / 2) < 3 && Math.abs((gb.top + gb.bottom) / 2 - (nw.top + nw.bottom) / 2) < 3, order: gb.right <= g.left + 1 && g.right <= nw.left + 1, size: Math.min(g.width, g.height, gb.width, gb.height), low: g.top > innerHeight * .75, scrolls: document.documentElement.scrollHeight - innerHeight, links: document.querySelectorAll('.home1 .legal, .foot1').length, brandRight: innerWidth - h.right }; });
     assert.ok(!m.top && m.gearInBar && m.maruInBar && m.sameRow && m.order && m.size >= 44 && m.low && m.scrolls <= 1 && m.links === 0, 'v217: the mascot and the gear sit beside the main button at the bottom, not at the top edge: ' + JSON.stringify(m)); }
-  await p.click('[data-a=app-settings]'); await see(p, '規約'); await see(p, '利用規約'); await see(p, 'プライバシーポリシー'); await see(p, 'このアプリについて');
+  await p.click('[data-a=app-settings]'); await see(p, '利用規約'); await see(p, 'プライバシーポリシー'); await see(p, 'Tabiflow');
   assert.strictEqual(await p.locator('.sheet [data-a=line-login]').count(), 0, 'no LINE login without the server');
   { // dragging a sheet down: a short pull springs back, a long pull closes it like the close button; and the press effect exists in the style sheet
     const drag = dy => p.evaluate(async d => { const el = document.querySelector('.sheet h2'), mk = y => new Touch({ identifier: 2, target: el, clientX: 200, clientY: y }), fire = (type, y) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [mk(y)], changedTouches: [mk(y)] })); fire('touchstart', 300); fire('touchmove', 300 + d / 2); fire('touchmove', 300 + d); fire('touchend', 300 + d); }, dy);
@@ -377,7 +377,7 @@ try {
       await q.addInitScript(() => localStorage.setItem('tabiwari.noinstall', '1')); await q.goto('http://localhost:8797/' + hash); await q.waitForSelector('[data-a=app-settings]'); return q; };
     const sheetText = q => q.innerText('.sheet').then(x => x.replace(/\s+/g, ' '));
     let q = await open(); await q.click('[data-a=app-settings]'); await q.waitForSelector('[data-a=contact-open]');
-    assert.ok((await sheetText(q)).includes('サポート') && (await sheetText(q)).includes('ご意見・お問い合わせ'), 'the entrance'); assert.strictEqual(await q.locator('[data-a=inbox-open]').count(), 0, 'the operator\'s list is not shown to everybody');
+    assert.ok((await sheetText(q)).includes('ご意見・お問い合わせ'), 'the entrance'); assert.strictEqual(await q.locator('[data-a=inbox-open]').count(), 0, 'the operator\'s list is not shown to everybody');
     await q.click('[data-a=contact-open]'); await q.waitForSelector('#ct-body');
     assert.strictEqual(await q.locator('[data-a=ct-reply][data-v=line]').count(), 0, 'signed out: no reply by LINE'); assert.ok(await q.$eval('#ct-send', e => e.disabled), 'nothing to send yet'); assert.strictEqual(await q.evaluate(() => document.activeElement && document.activeElement.id), '', 'the keyboard does not open by itself');
     await q.fill('#ct-body', '精算の画面で、金額が合いません。'); assert.ok(!(await q.$eval('#ct-send', e => e.disabled)), 'a message makes the button work'); assert.ok((await q.innerText('#ct-count')).startsWith('16 / 1000'), await q.innerText('#ct-count'));
@@ -385,7 +385,7 @@ try {
     await q.click('[data-a=ct-reply][data-v=mail]'); assert.ok(await q.$eval('#ct-send', e => e.disabled), 'a reply by mail needs an address'); await q.fill('#ct-mail', 'bad'); assert.ok(await q.$eval('#ct-send', e => e.disabled)); await q.fill('#ct-mail', 'me@example.com'); assert.ok(!(await q.$eval('#ct-send', e => e.disabled)));
     await q.click('#ct-send'); await q.waitForSelector('.ct-done'); const post = q.posts[0]; assert.strictEqual(post.url, '/api/contact');
     assert.deepStrictEqual([post.body.kind, post.body.body, post.body.reply, post.body.contact, post.body.device], ['bug', '精算の画面で、金額が合いません。', 'mail', 'me@example.com', 'iPhone'], JSON.stringify(post.body)); assert.ok('ver' in post.body);
-    assert.ok((await sheetText(q)).includes('受け付けました') && !/[！]|成功しました/.test(await sheetText(q)), 'a quiet confirmation'); await q.click('.sheet [data-a=close-sheet]'); await q.waitForSelector('[data-a=contact-open]'); assert.ok((await sheetText(q)).includes('このアプリについて'), 'closing goes back to 設定'); await q.context().close();
+    assert.ok((await sheetText(q)).includes('受け付けました') && !/[！]|成功しました/.test(await sheetText(q)), 'a quiet confirmation'); await q.click('.sheet [data-a=close-sheet]'); await q.waitForSelector('[data-a=contact-open]'); assert.ok((await sheetText(q)).includes('利用規約'), 'closing goes back to 設定'); await q.context().close();
     // errors are in plain words; the information can be left out; the message is kept when it fails
     q = await open({ route: r => r.fulfill({ status: 429, json: { error: 'rate_limited' } }) }); await q.click('[data-a=app-settings]'); await q.click('[data-a=contact-open]'); await q.fill('#ct-body', 'こんにちは'); await q.click('[data-a=ct-info]'); await q.click('#ct-send'); await q.waitForSelector('.sheet .err');
     assert.ok((await q.innerText('.sheet .err')).includes('きょうは、これ以上送れません'), await q.innerText('.sheet .err')); assert.strictEqual(await q.inputValue('#ct-body'), 'こんにちは', 'the message is kept'); assert.deepStrictEqual([q.posts[0].body.ver, q.posts[0].body.device], ['', ''], 'information left out when the box is off'); await q.context().close();
@@ -562,6 +562,14 @@ try {
       assert.ok(await q.evaluate(() => [...document.querySelectorAll('.rline span')].every(r => r.scrollWidth <= r.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth)), 'the note fits the width');
       await q.locator('.xfer', { hasText: 'けんた' }).locator('[data-a=toggle-paid]').click(); await q.waitForTimeout(200); assert.strictEqual(await q.locator('.rline', { hasText: '済みにしていました' }).count(), 0, 'marked again: the note is gone'); await c10.close(); }
 
+    // the app settings, as it is in production (LINE login on): one list under one heading, and the whole sheet fits 390x780 (logged out, logged in, operator)
+    { const c11 = await b.newContext({ viewport: { width: 390, height: 780 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c11.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      for (const [nm, st] of [['logged out', "lineAcct.user = null"], ['logged in', "lineAcct.user = { name: 'あおい', admin: false }"], ['operator', "lineAcct.user = { name: 'あおい', admin: true }"]]) {
+        await q.evaluate(code => { lineAcct.login = true; new Function('lineAcct', code)(lineAcct); ui.view = 'home'; ui.sheet = { type: 'app-settings', ver: 'v230' }; render(); }, st + ';'); await q.waitForTimeout(250);
+        const f = await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return { over: sb.scrollHeight - sb.clientHeight, heads: document.querySelectorAll('.sheet .sechd').length, rows: [...document.querySelectorAll('.sheet .item')].every(r => r.getBoundingClientRect().height >= 43.5 || r.querySelector('.lineg')) }; });
+        assert.ok(f.over <= 1 && f.heads === 1, 'app settings fit 390x780 (' + nm + '): ' + JSON.stringify(f)); }
+      await c11.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
@@ -610,7 +618,7 @@ try {
     assert.ok((await q.textContent('#f-hint')).includes('割合あり'), await q.textContent('#f-hint')); await q.fill('#f-amount', '4500'); assert.deepStrictEqual(await q.locator('.pamt').allTextContents(), ['3,000円', '1,500円'], 'the amounts follow the amount while typing'); await q.fill('#f-amount', '3000');
     await q.click('[data-a=save-exp]'); await see(q, '割合を指定して割り勘'); assert.deepStrictEqual(await q.evaluate(() => state.trips[0].expenses[0].parts), { a: 2, b: 1 });
     await q.click('[data-a=tab][data-t=settle]'); await see(q, 'こども → あおい'); assert.ok((await q.textContent('.xfer')).includes('1,000円'), 'the child owes 1,000 yen (not 1,500)');
-    await q.click('[data-a=tab][data-t=exp]'); await q.click('.item[data-a=edit-exp]'); await q.waitForSelector('.prow'); assert.deepStrictEqual(await q.locator('.pval').allTextContents(), ['1倍', '0.5倍'], 'the weights come back when editing');
+    await q.click('[data-a=tab][data-t=exp]'); await q.click('.item[data-a=edit-exp]'); await q.waitForSelector('.prow'); await q.waitForFunction(() => document.querySelectorAll('.pval').length === 2); assert.deepStrictEqual(await q.locator('.pval').allTextContents(), ['1倍', '0.5倍'], 'the weights come back when editing');
     await q.locator('[data-a=part-inc]').nth(1).click(); await q.click('[data-a=save-exp]'); await see(q, 'ふたりで割り勘'); assert.strictEqual(await q.evaluate(() => state.trips[0].expenses[0].parts), undefined, 'equal again: no weights kept'); assert.deepStrictEqual(qerrs, []); await c8.close(); }
 
   // 同じメンバーで次の旅行: only an ended trip with friends gets the button; it fills the form from that trip, and opens the invite after making it
