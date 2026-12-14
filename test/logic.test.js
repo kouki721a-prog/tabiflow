@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf};')();
+const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -99,6 +99,16 @@ assert.strictEqual(L.sanitizeTrip(null, 'x'), null); assert.strictEqual(L.saniti
   const r = R({ members: ms, expenses: [ex('1', '2026-12-01', { split: ['a', 'gone'], parts: { a: 2, gone: 2 } })] }); assert.deepStrictEqual([r.split, r.parts], [['a'], undefined], 'people who left are dropped, and so are the weights');
   assert.deepStrictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { parts: { a: 3, b: 2, c: 2 }, fixed: { b: 100 } })] }).parts, { a: 3, b: 2, c: 2 }, 'weights are kept when the split is the same');
   assert.strictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { amount: 0 })] }), null);
+}
+{ // the next station of the savings bar
+  const N = L.nextStation;
+  assert.deepStrictEqual(N(0, 80000), { pct: 25, miss: 20000 }); assert.deepStrictEqual(N(26000, 80000), { pct: 50, miss: 14000 });
+  assert.deepStrictEqual(N(19999, 80000), { pct: 25, miss: 1 }, 'one yen short');
+  assert.deepStrictEqual(N(20000, 80000), { pct: 50, miss: 20000 }, 'exactly on a station: the next one');
+  assert.deepStrictEqual(N(60000, 80000), { pct: 100, miss: 20000 }, 'on the 75% station: the last one'); assert.strictEqual(N(79999, 80000).miss, 1); assert.strictEqual(N(80000, 80000), null, 'goal reached'); assert.strictEqual(N(90000, 80000), null, 'over the goal');
+  assert.strictEqual(N(1000, 0), null, 'no budget'); assert.deepStrictEqual(N(-500, 80000), { pct: 25, miss: 20000 }, 'a negative total counts as zero');
+  assert.deepStrictEqual(N(300000000, 999999999), { pct: 50, miss: 200000000 }, 'a huge budget: 50% of 999,999,999 is 499,999,999.5, so 500,000,000 lights it');
+  for (let i = 0; i < 2000; i++){ const b = 1 + Math.floor(Math.random() * 1e6), h = Math.floor(Math.random() * b * 1.1), r = N(h, b); if (!r){ assert.ok(L.pctFloor(h, b) >= 100); continue; } assert.ok(r.miss >= 1, 'always something to go'); assert.ok(L.pctFloor(h + r.miss, b) >= r.pct && L.pctFloor(h + r.miss - 1, b) < r.pct, 'the least amount that lights the station'); }
 }
 console.log('logic tests passed');
 
