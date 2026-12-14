@@ -518,7 +518,17 @@ try {
     await q.locator('.trip', { hasText: '旅行中の旅' }).click(); await q.waitForSelector('.nav'); assert.strictEqual(await q.locator('[data-a=recap]').count(), 0, 'nothing recorded: no recap'); await q.click('[data-a=home]');
     await q.locator('.trip', { hasText: '精算前の旅' }).click(); await q.waitForSelector('.nav'); await q.click('[data-a=tab][data-t=exp]'); await q.waitForSelector('[data-a=recap]'); await q.click('.install [data-a=recap]'); await q.waitForSelector('.recap-img');
     const dim = await q.$eval('.recap-img', im => im.decode().then(() => [im.naturalWidth, im.naturalHeight])); assert.deepStrictEqual(dim, [1080, 1920], 'recap image size');
-    assert.ok(await q.locator('a[download="tabiwari-recap.png"], [data-a=recap-share]').count() >= 1, 'a way to save or share it'); await q.click('[data-a=close-sheet]');
+    assert.ok(await q.locator('a[download="tabiwari-recap.png"], [data-a=recap-share]').count() >= 1, 'a way to save or share it');
+    { // the words that go with the image when it is shared: shown above the button; the amount only when switched on; the image shrinks so that it all fits (375x667)
+      const vp0 = q.viewportSize(); await q.evaluate(() => { navigator.canShare = () => true; navigator.share = async o => { window.__shared = o; }; render(); }); await q.waitForSelector('#cap-text');
+      const cap0 = await q.innerText('#cap-text'); assert.ok(/^.+ \d+\/\d+〜\d+\/\d+（\d+日間）/.test(cap0) && !cap0.includes('円') && !cap0.includes('！'), 'caption without the amount: ' + cap0);
+      assert.strictEqual(await q.getAttribute('[data-a=cap-amt]', 'aria-checked'), 'false'); assert.ok((await q.locator('[data-a=cap-amt]').boundingBox()).height >= 43.5, 'the switch row is 44px');
+      await q.setViewportSize({ width: 375, height: 667 }); await q.waitForTimeout(250);
+      assert.ok(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), 'the recap sheet fits 375x667 with the caption');
+      await q.click('[data-a=cap-amt]'); assert.ok((await q.innerText('#cap-text')).includes('円'), 'the amount joins when switched on'); assert.strictEqual(await q.getAttribute('.capsw .sw', 'aria-checked'), 'true');
+      assert.ok(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), 'still fits with two lines');
+      await q.click('[data-a=recap-share]'); assert.strictEqual(await q.evaluate(() => window.__shared.text), await q.innerText('#cap-text'), 'the shown words are what is shared');
+      await q.setViewportSize(vp0); await q.click('[data-a=close-sheet]'); }
     await q.click('[data-a=settings]'); await q.click('[data-a=set-more]'); assert.strictEqual(await q.locator('.sheet [data-a=recap]').count(), 1, 'also from the trip settings'); await q.click('[data-a=close-sheet]'); await c5.close(); }
 
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
