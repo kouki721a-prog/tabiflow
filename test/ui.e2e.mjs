@@ -24,6 +24,7 @@ try {
   { const y = sel => p.$eval(sel, e => e.getBoundingClientRect().top + document.querySelector('.home0').scrollTop);
     const [h, join, flow, stages, feats, steps, faq, legal] = [await y('.lp-h'), await y('.home0 [data-a=join-paste]'), await y('.lp-rail'), await y('.lp-stage'), await y('.lp-feat'), await y('.lp-steps'), await y('.lp-faq'), await y('.home0 .legal')];
     assert.ok(h < join && join < flow && flow <= stages && stages < feats && feats < steps && steps < faq && faq < legal, JSON.stringify({ h, join, flow, stages, feats, steps, faq, legal }));
+    { const g = await p.evaluate(() => { const a = document.querySelector('.home0 .iglink'), l = document.querySelector('.home0 .legal'); if (!a) return null; const r = a.getBoundingClientRect(); return { href: a.href, t: a.target, rel: a.rel, h: r.height, beforeLegal: !l || r.bottom <= l.getBoundingClientRect().top + 1, fits: r.right <= innerWidth && r.left >= 0 }; }); assert.ok(g && g.href === 'https://www.instagram.com/tabiflow' && g.t === '_blank' && g.rel.includes('noopener') && g.h >= 43.5 && g.beforeLegal && g.fits, 'the Instagram link at the bottom of the first page: ' + JSON.stringify(g)); }
     // the one thing to do is fixed at the bottom while the page scrolls: visible at the top of the page and at the very bottom; the scroll area is as wide as the screen (the scroll bar sits on the screen edge, not over the cards)
     assert.strictEqual(await p.locator('[data-a=new]').count(), 1, 'one make-a-trip button, not three'); { const vis = () => p.$eval('.home0-cta [data-a=new]', e => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0 && r.height > 30; });
     assert.ok(await p.$eval('.home0-cta [data-a=new]', e => innerHeight - e.getBoundingClientRect().bottom <= 12), 'no blank band under the button (the safe area is counted once)');
@@ -524,7 +525,7 @@ try {
       const cap0 = await q.innerText('#cap-text'); assert.ok(/^.+ \d+\/\d+〜\d+\/\d+（\d+日間）/.test(cap0) && !cap0.includes('円') && !cap0.includes('！'), 'caption without the amount: ' + cap0);
       assert.strictEqual(await q.getAttribute('[data-a=cap-amt]', 'aria-checked'), 'false'); assert.ok((await q.locator('[data-a=cap-amt]').boundingBox()).height >= 43.5, 'the switch row is 44px');
       await q.setViewportSize({ width: 375, height: 667 }); await q.waitForTimeout(250);
-      assert.ok(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), 'the recap sheet fits 375x667 with the caption');
+      assert.ok(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), 'the recap sheet fits 375x667 with the caption'); assert.ok((await q.innerText('.sheet-foot')).includes('共有でInstagramを選んでください'), 'the Instagram hint beside the caption');
       await q.click('[data-a=cap-amt]'); assert.ok((await q.innerText('#cap-text')).includes('円'), 'the amount joins when switched on'); assert.strictEqual(await q.getAttribute('.capsw .sw', 'aria-checked'), 'true');
       assert.ok(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), 'still fits with two lines');
       await q.click('[data-a=recap-share]'); assert.strictEqual(await q.evaluate(() => window.__shared.text), await q.innerText('#cap-text'), 'the shown words are what is shared');
@@ -567,7 +568,8 @@ try {
       for (const [nm, st] of [['logged out', "lineAcct.user = null"], ['logged in', "lineAcct.user = { name: 'あおい', admin: false }"], ['operator', "lineAcct.user = { name: 'あおい', admin: true }"]]) {
         await q.evaluate(code => { lineAcct.login = true; new Function('lineAcct', code)(lineAcct); ui.view = 'home'; ui.sheet = { type: 'app-settings', ver: 'v230' }; render(); }, st + ';'); await q.waitForTimeout(250);
         const f = await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return { over: sb.scrollHeight - sb.clientHeight, heads: document.querySelectorAll('.sheet .sechd').length, rows: [...document.querySelectorAll('.sheet .item')].every(r => r.getBoundingClientRect().height >= 43.5 || r.querySelector('.lineg')) }; });
-        assert.ok(f.over <= 1 && f.heads === 1, 'app settings fit 390x780 (' + nm + '): ' + JSON.stringify(f)); }
+        assert.ok(f.over <= 1 && f.heads === 1, 'app settings fit 390x780 (' + nm + '): ' + JSON.stringify(f));
+        const ig = await q.evaluate(() => { const a = document.querySelector('.sheet a[href*="instagram.com/tabiflow"]'), r = a && a.getBoundingClientRect(); return a && { t: a.target, rel: a.rel, h: r.height, https: a.href.startsWith('https://') }; }); assert.ok(ig && ig.t === '_blank' && ig.rel.includes('noopener') && ig.h >= 43.5 && ig.https, 'the Instagram row (' + nm + '): ' + JSON.stringify(ig)); }
       await c11.close(); }
 
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version

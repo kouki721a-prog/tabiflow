@@ -408,8 +408,9 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .chkbox{width:22px;height:22px;border-radius:7px;border:2px solid var(--ink);display:grid;place-items:center;flex:none;color:var(--card)}.chkbox.on{background:var(--ink)}.aichk{text-align:left;width:100%;gap:10px}
 .aibtn{padding:0 10px!important;display:grid;place-items:center}.aibtn svg{display:block}
 .quick{display:flex;gap:8px;align-items:stretch;margin-top:4px}.quick .field{flex:1;min-width:0;padding:11px 14px}.quick .btn{width:auto;padding:0 16px;flex:none}
+.iglink{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-top:4px;color:var(--sub);font-size:calc(13px*var(--ts));text-decoration:none}
 .capbox{white-space:pre-wrap;word-break:break-all;margin:0 0 4px;padding:8px 10px;background:var(--cream);border:1px dashed var(--dash);border-radius:10px;font-size:calc(12.5px*var(--ts));line-height:1.5;color:var(--sub)}.capsw{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 0 0 4px;background:transparent;border:0;font:inherit;font-size:calc(14px*var(--ts));color:var(--ink);text-align:left}
-.recap-img{display:block;width:100%;max-height:min(58vh,calc(100vh - 322px));object-fit:contain;border-radius:16px;margin-top:10px;background:var(--navy)}
+.recap-img{display:block;width:100%;max-height:min(58vh,calc(100vh - 360px));object-fit:contain;border-radius:16px;margin-top:10px;background:var(--navy)}
 .hint{min-height:20px;font-size:calc(14px*var(--ts));color:var(--sub);font-weight:500}
 
 /* tab bar */
@@ -1883,7 +1884,7 @@ function viewHomeEmpty(){
       '<div' + lpRv('n2', 'lp-note') + '><b>アプリの通知（積立・記録のし忘れ）</b><div class="lp-bub">箱根まで、あと7日です。あなたの積立は、あと 25,000円 で目標です。</div></div></section>' +
     '<section class="lp-sec"><div class="lp-hd"><h2>はじめ方</h2>' + ILL.map + '</div><ol' + lpRv('steps', 'lp-steps') + '>' + steps.map((x, i) => '<li><span class="n" aria-hidden="true">' + (i + 1) + '</span><span>' + x + '</span></li>').join('') + '</ol></section>' +
     '<section class="lp-sec lp-faq"><h2>よくある質問</h2><div' + lpRv('faq', '') + '>' + faq.map(x => '<details><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>').join('') + '</div></section>' +
-    '<div class="home0-bottom">' + (lineAcct.user ? '' : '<div class="home0-note"><b>旅行のデータは、この端末に保存されます。</b>LINEでログインすると、バックアップされて、端末を替えても戻せます。<div class="home0-note-sub">ログインしていないと、スマホを替えたときや、閲覧履歴を消したときに、旅行も消えます。</div></div>') + line + legalLinks() + '</div></div>' +
+    '<div class="home0-bottom">' + (lineAcct.user ? '' : '<div class="home0-note"><b>旅行のデータは、この端末に保存されます。</b>LINEでログインすると、バックアップされて、端末を替えても戻せます。<div class="home0-note-sub">ログインしていないと、スマホを替えたときや、閲覧履歴を消したときに、旅行も消えます。</div></div>') + line + igLink() + legalLinks() + '</div></div>' +
     '<div class="cta home0-cta"><button class="btn" data-a="new">旅行をつくる</button></div>';   // the one thing to do, fixed at the bottom while the page scrolls
 }
 /* the one line on a home card that says what to do next */
@@ -1944,6 +1945,9 @@ function viewHome(){
   return '<div class="home1"><div>' + h + '</div></div><div class="fab hbar">' + growBtn() + gearBtn() + '<button class="btn" data-a="new">旅行をつくる</button></div>';   // v217: the mascot and the gear sit beside the main button, where the thumb is
 }
 
+const IG_URL = 'https://www.instagram.com/tabiflow';   // the app's Instagram (opens in a new tab)
+const igIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>';
+function igLink(){ return '<a class="iglink" href="' + IG_URL + '" target="_blank" rel="noopener">' + igIcon + '<span>Instagramで、使い方を見る</span></a>'; }
 function legalLinks(){
   return CFG.legalReady ? '<div class="sub sm legal" style="text-align:center;margin-top:12px"><a href="terms.html">利用規約</a> ・ <a href="privacy.html">プライバシーポリシー</a></div>' : '';
 }
@@ -2923,6 +2927,7 @@ function viewSheet(){
         : '<div class="item slim acc"><div class="grow"><div class="sub sm" style="margin:0">ログインすると、旅行をバックアップして、通知を使えます。</div></div></div><div style="padding:0 20px 16px"><button class="lineg" data-a="line-login"><img src="icons/line-login-icon.png" alt=""><span>LINEでログイン</span></button></div>') + '</div>' : '') +
       '<div class="list">' + (lineAcct.login ? '<a class="item slim acc" href="' + OA_URL + '" target="_blank" rel="noopener">' + ico('userplus') + '<div class="grow"><div class="t">友だち追加する</div><div class="sub sm">追加すると、精算のお知らせが、LINEにも届きます。</div></div>' + chev + '</a>' : '') +
       '<div class="item slim acc"><span class="ico" aria-hidden="true">' + tabimaru(15) + '</span><div class="grow"><div class="t">たびまるの、ひとこと</div><div class="sub sm">節目のときだけ、ひとこと言います。</div></div><button class="sw" role="switch" aria-checked="' + maruOn() + '" aria-label="たびまるのひとこと" data-a="maru-toggle"></button></div>' +
+      '<a class="item slim acc" href="' + IG_URL + '" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">' + igIcon + '</span><div class="grow"><div class="t">Instagramで、使い方を見る</div></div>' + chev + '</a>' +
       (CFG.legalReady ? '<a class="item slim acc" href="terms.html">' + ico('doc') + '<div class="grow"><div class="t">利用規約</div></div>' + chev + '</a><a class="item slim acc" href="privacy.html">' + ico('shield') + '<div class="grow"><div class="t">プライバシーポリシー</div></div>' + chev + '</a>' : '') +
       '<button class="item slim acc" data-a="contact-open">' + ico('mail') + '<div class="grow"><div class="t">ご意見・お問い合わせ</div><div class="sub sm">使い方・不具合・ご要望</div></div>' + chev + '</button>' +
         (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧</div><div class="sub sm">運営者だけに表示されます</div></div>' + chev + '</button>' : '') +
@@ -2991,7 +2996,7 @@ function viewSheet(){
     const canShare = !!(navigator.canShare && s.file && navigator.canShare({ files: [s.file] }));
     body = s.err ? '' : s.url ? '<img class="recap-img" src="' + s.url + '" alt="旅のまとめの画像">' : '<div class="sub" style="margin-top:14px">画像をつくっています…</div>';
     const rd = s.url && canShare && s.trip ? recapData(s.trip) : null;   // the words that go with the image: shown above the button, the amount only when switched on
-    foot = err + (rd ? '<div class="capbox" id="cap-text">' + esc(recapCaption(rd, !!s.capAmt)) + '</div><button class="capsw" data-a="cap-amt" role="switch" aria-checked="' + !!s.capAmt + '"><span>金額も、投稿の文に入れる</span><span class="sw" aria-checked="' + !!s.capAmt + '" aria-hidden="true"></span></button>' : '') + (s.url ? (canShare ? '<button class="btn" data-a="recap-share">共有する</button>' : '<a class="btn" href="' + s.url + '" download="tabiwari-recap.png" style="text-align:center;text-decoration:none">画像を保存する</a><div class="sub sm" style="text-align:center;margin-top:6px">画像を長押しして、保存することもできます。</div>') : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
+    foot = err + (rd ? '<div class="sub sm" style="text-align:center;margin:0 4px 6px">Instagramに載せるときは、共有でInstagramを選んでください。</div><div class="capbox" id="cap-text">' + esc(recapCaption(rd, !!s.capAmt)) + '</div><button class="capsw" data-a="cap-amt" role="switch" aria-checked="' + !!s.capAmt + '"><span>金額も、投稿の文に入れる</span><span class="sw" aria-checked="' + !!s.capAmt + '" aria-hidden="true"></span></button>' : '') + (s.url ? (canShare ? '<button class="btn" data-a="recap-share">共有する</button>' : '<a class="btn" href="' + s.url + '" download="tabiwari-recap.png" style="text-align:center;text-decoration:none">画像を保存する</a><div class="sub sm" style="text-align:center;margin-top:6px">画像を長押しして、保存することもできます。</div>') : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
   }
   if (s.type === 'contact'){
     ttl = 'ご意見・お問い合わせ';
