@@ -581,7 +581,8 @@ try {
     // the terms and privacy pages: the host redirects x.html to /x, and a saved copy that came through a redirect must still open as a page
     await q.goto('http://localhost:8797/terms.html'); await see(q, '利用規約'); await q.goto('http://localhost:8797/privacy.html'); await see(q, 'プライバシーポリシー'); await q.goto('http://localhost:8797/');
     const names = await q.evaluate(async () => { const ks = await caches.keys(); const out = []; for (const k of ks) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname); return { ks, out }; });
-    assert.ok(names.ks.some(k => /^tabiwari-([0-9a-f]{7,}|v\d+)$/.test(k)) && names.out.includes('/') && !names.out.some(x => x.startsWith('/api/')), JSON.stringify(names)); await c6.close(); }
+    assert.ok(names.ks.some(k => /^tabiwari-([0-9a-f]{7,}|v\d+)$/.test(k)) && names.out.includes('/') && !names.out.some(x => x.startsWith('/api/')), JSON.stringify(names));
+    await q.click('[data-a=app-settings]'); await q.waitForFunction(() => /版 [0-9a-f]{7}\b|版 v\d+/.test(document.querySelector('.sheet').innerText)); assert.ok(/版 ([0-9a-f]{7}|v\d+)\s/.test((await q.innerText('.sheet')) + ' '), 'the settings show the version of this build: ' + await q.innerText('.sheet')); await c6.close(); }
 
   // ひとことで記録: "夕食 2000円" is recorded at once (me paid, split among everyone, today), the toast can undo it, a line without an amount says what to write
   { const c7 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' }), q = await c7.newPage(); const qerrs = []; q.on('pageerror', e => qerrs.push(e.message)); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
