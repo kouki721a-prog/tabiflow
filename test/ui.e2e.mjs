@@ -572,6 +572,19 @@ try {
         const ig = await q.evaluate(() => { const a = document.querySelector('.sheet a[href*="instagram.com/tabiflow"]'), r = a && a.getBoundingClientRect(); return a && { t: a.target, rel: a.rel, h: r.height, https: a.href.startsWith('https://') }; }); assert.ok(ig && ig.t === '_blank' && ig.rel.includes('noopener') && ig.h >= 43.5 && ig.https, 'the Instagram row (' + nm + '): ' + JSON.stringify(ig)); }
       await c11.close(); }
 
+    // short phones (375x667, 360x640): the sheets fit one screen, and the tap targets stay 44px
+    for (const [w, h] of [[375, 667], [360, 640]]) { const c12 = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c12.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      const base = "const d = todayStr(), ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })); const t = { id: 't1', name: '福岡', start: d, end: addDays(d, 2), budget: 80000, members: ms, expenses: [{ id: 'e1', title: '夕食', amount: 3200, payer: 'm0', cat: 'food', date: d, split: ['m0', 'm1', 'm2'] }], adjustments: [], settlements: [], paid: {}, received: {}, savings: {}, savelog: {} }; state.trips = [t]; ui.tripId = 't1'; ui.view = 'trip'; ui.tab = 'exp'; ui.sheet = null; ";
+      const sheets = { 'expense': base + 'openAddExp(t); render();', 'settings': base + "ui.sheet = { type: 'settings', data: { name: t.name, start: t.start, end: t.end, budget: '80000' } }; render();",
+        'settings shared': base + "t.share = { token: 'tok123456789', dirty: false, me: 'm0' }; ui.sheet = { type: 'settings', data: { name: t.name, start: t.start, end: t.end, budget: '80000' } }; render();",
+        'app settings (operator)': "lineAcct.login = true; lineAcct.user = { name: 'あおい', admin: true }; ui.view = 'home'; ui.sheet = { type: 'app-settings', ver: 'v230' }; render();",
+        'contact': "ui.view = 'home'; ui.sheet = { type: 'contact', kind: 'howto', body: '', reply: 'none', contact: '', info: true, ver: '', err: '', busy: false, done: false }; render();",
+        'join': "lineAcct.login = true; lineAcct.user = null; const ms = ['けんた', 'あおい', 'ゆうと'].map((n, i) => ({ id: 'm' + i, name: n })); ui.view = 'home'; ui.sheet = { type: 'join-share', trip: { name: '福岡グルメ旅', start: '2027-03-02', end: '2027-03-05', members: ms, expenses: [{}] }, name: '', pick: null, busy: false, err: '' }; render();" };
+      for (const k of Object.keys(sheets)) { await q.evaluate(code => new Function(code)(), sheets[k]); await q.waitForTimeout(200);
+        const f = await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return { over: sb.scrollHeight - sb.clientHeight, small: [...document.querySelectorAll('.sheet button:not(.sw), .sheet a, .sheet input, .sheet .chip, .sheet .cat')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5 && !e.matches('.link, .sheet-body a.inline, .rline *, [type=hidden]'); }).length }; });
+        assert.ok(f.over <= 1, k + ' fits ' + w + 'x' + h + ': ' + JSON.stringify(f)); }
+      await c12.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);

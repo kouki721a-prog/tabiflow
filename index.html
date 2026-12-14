@@ -618,6 +618,9 @@ textarea.copybox{width:100%;height:110px;font:inherit;font-size:calc(14px*var(--
   @keyframes slR{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
   @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
 }
+/* short phones (375x667 and 360x640 and so on): the sheets are tightened so that each still fits one screen (the tap targets stay 44px) */
+@media (max-height:700px){.lab{margin:12px 0 4px}.field{padding:0 14px;min-height:44px}.sechd{padding:12px 20px 4px;border-top-width:6px}.item.slim{padding:4px 12px}.sheet-foot{padding-top:6px;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}.sheet{padding-top:6px}}
+@media (max-height:660px){.amount{font-size:calc(30px*var(--ts))}.amount-wrap{padding:4px 14px}.cat{padding:4px 2px;gap:2px}.sheet #f-hint{margin-top:4px}.memo-row{margin-top:4px}.alone{margin-top:10px;padding:10px}.panel{padding:10px 12px}.sheet h2{font-size:calc(17px*var(--ts))}.sechd{padding:8px 20px 2px;border-top-width:4px}.sheet-foot{padding-top:4px}.pref .item.slim{padding:2px 12px}.pref [data-a=line-account] .sub{display:none}.sheet{max-height:99%}}
 </style>
 </head>
 <body>
@@ -2927,7 +2930,7 @@ function viewSheet(){
     body = (lineAcct.login ? sec('LINEアカウント') + '<div class="list">' + (lineAcct.user
         ? '<button class="item slim acc" data-a="line-account">' + meAv + '<div class="grow"><div class="t">' + esc(nm0) + '</div><div class="sub sm">バックアップ、通知、ログアウト</div></div>' + chev + '</button>'
         : '<div class="item slim acc"><div class="grow"><div class="sub sm" style="margin:0">ログインすると、旅行をバックアップして、通知を使えます。</div></div></div><div style="padding:0 20px 16px"><button class="lineg" data-a="line-login"><img src="icons/line-login-icon.png" alt=""><span>LINEでログイン</span></button></div>') + '</div>' : '') +
-      '<div class="list">' + (lineAcct.login ? '<a class="item slim acc" href="' + OA_URL + '" target="_blank" rel="noopener">' + ico('userplus') + '<div class="grow"><div class="t">友だち追加する</div><div class="sub sm">追加すると、精算のお知らせが、LINEにも届きます。</div></div>' + chev + '</a>' : '') +
+      '<div class="list">' + (lineAcct.login ? '<a class="item slim acc" href="' + OA_URL + '" target="_blank" rel="noopener">' + ico('userplus') + '<div class="grow"><div class="t">友だち追加する</div><div class="sub sm">LINEにも、お知らせが届きます。</div></div>' + chev + '</a>' : '') +
       '<div class="item slim acc"><span class="ico" aria-hidden="true">' + tabimaru(15) + '</span><div class="grow"><div class="t">たびまるの、ひとこと</div><div class="sub sm">節目のときだけ、ひとこと言います。</div></div><button class="sw" role="switch" aria-checked="' + maruOn() + '" aria-label="たびまるのひとこと" data-a="maru-toggle"></button></div>' +
       '<a class="item slim acc" href="' + IG_URL + '" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">' + igIcon + '</span><div class="grow"><div class="t">Instagramで、使い方を見る</div></div>' + chev + '</a>' +
       (CFG.legalReady ? '<a class="item slim acc" href="terms.html">' + ico('doc') + '<div class="grow"><div class="t">利用規約</div></div>' + chev + '</a><a class="item slim acc" href="privacy.html">' + ico('shield') + '<div class="grow"><div class="t">プライバシーポリシー</div></div>' + chev + '</a>' : '') +
