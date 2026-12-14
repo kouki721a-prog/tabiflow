@@ -453,8 +453,8 @@ try {
       if (ntf){ await q.waitForFunction(() => typeof lineAcct !== 'undefined' && lineAcct.user); await q.evaluate(v => { ntfState = async () => v; return refreshNtfHome(); }, ntf); }
       if (init) await init(q);
       return q; };
-    const benefit = 'ホーム画面に追加すると、すぐ開けて、前日のお知らせも届きます。';
-    let q = await open('ios'); await see(q, benefit); await see(q, '共有ボタン'); await see(q, '「ホーム画面に追加」'); assert.strictEqual(await q.locator('[data-a=install]').count(), 0);
+    const benefit = '追加すると、すぐ開けて、前日のお知らせも届きます。';   // the first page says it after 「まずは、ホーム画面に追加してください。」, the banner after 「ホーム画面に」
+    let q = await open('ios'); await see(q, benefit); await see(q, '「Webアプリとして開く」はオンのまま'); await see(q, '「ホーム画面に追加」'); assert.strictEqual(await q.locator('[data-a=install]').count(), 0); { const xb = await q.locator('[data-a=dismiss-install]').boundingBox(); assert.ok(xb.width >= 43.5 && xb.height >= 43.5, 'the close button of the install guidance is 44px: ' + JSON.stringify(xb)); }
     q = await open('desktop'); await see(q, benefit); await see(q, 'アプリをインストール'); assert.strictEqual(await q.locator('[data-a=install]').count(), 0, 'unsupported browser: steps, no button');
     q = await open('android', { init: q2 => q2.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; window.dispatchEvent(e); }) });
     await see(q, benefit); await q.click('[data-a=install]'); assert.strictEqual(await q.evaluate(() => window.__prompted), true, 'the button opens the install prompt');
@@ -530,7 +530,7 @@ try {
     // the terms and privacy pages: the host redirects x.html to /x, and a saved copy that came through a redirect must still open as a page
     await q.goto('http://localhost:8797/terms.html'); await see(q, '利用規約'); await q.goto('http://localhost:8797/privacy.html'); await see(q, 'プライバシーポリシー'); await q.goto('http://localhost:8797/');
     const names = await q.evaluate(async () => { const ks = await caches.keys(); const out = []; for (const k of ks) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname); return { ks, out }; });
-    assert.ok(names.ks.some(k => /^tabiwari-v\d+$/.test(k)) && names.out.includes('/') && !names.out.some(x => x.startsWith('/api/')), JSON.stringify(names)); await c6.close(); }
+    assert.ok(names.ks.some(k => /^tabiwari-([0-9a-f]{7,}|v\d+)$/.test(k)) && names.out.includes('/') && !names.out.some(x => x.startsWith('/api/')), JSON.stringify(names)); await c6.close(); }
 
   // ひとことで記録: "夕食 2000円" is recorded at once (me paid, split among everyone, today), the toast can undo it, a line without an amount says what to write
   { const c7 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' }), q = await c7.newPage(); const qerrs = []; q.on('pageerror', e => qerrs.push(e.message)); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
@@ -1367,6 +1367,14 @@ try {
     } else {
       assert.strictEqual(await q.locator('[data-a=join-line-login]').count(), 0, 'no LINE login on this server: nothing about it'); assert.strictEqual(await q.locator('[data-a=join-share-go]').innerText(), '参加する');
     }
+    // v223: the picker of people who already joined is folded away for a newcomer (it was a trap: a wrong tap makes you somebody else), the sheet is one screen, there is no second set of steps
+    assert.ok(!(await q.innerText('.sheet')).includes('参加のしかた'), 'no second explanation of the steps');
+    assert.strictEqual(await q.locator('.sheet [data-a=join-pick]').count(), 0, 'the people who already joined are folded away'); assert.ok((await q.locator('.sheet [data-a=join-showpick]').boundingBox()).height >= 43.5, 'the fold button is 44px');
+    await q.evaluate(() => { const j = ui.sheet; j.trip.members = ['けんた', 'あおい', 'ゆうと', 'さくら'].map((n, i) => ({ id: 'q' + i, name: n, pos: i })); render(); });
+    assert.ok((await q.innerText('.sheet .panel')).includes('けんた・あおい・ゆうと・さくら'), 'the people already in are named in the box, as plain text');
+    for (const [vw, vh] of [[390, 780], [390, 700], [375, 667]]){ await q.setViewportSize({ width: vw, height: vh }); await q.waitForTimeout(100);
+      assert.ok(await q.evaluate(() => { const b = document.querySelector('.sheet-body'); return b.scrollHeight <= b.clientHeight + 1; }), 'the invitation fits one screen at ' + vw + 'x' + vh + ' (login ' + loginOn + ')'); }
+    await q.click('.sheet [data-a=join-showpick]'); assert.strictEqual(await q.locator('.sheet [data-a=join-pick]').count(), 4, 'one tap shows the people who already joined'); assert.strictEqual(await q.locator('.sheet [data-a=join-showpick]').count(), 0);
     assert.deepStrictEqual(qerrs, []); await c.close(); }
 
   // 絵が、自分の枠で、切れていない（v207。炎のふくらみの左右が、切れていた）: たびまる（Lv.1〜5）・持ち物の絵・炎・カテゴリの絵を、すべて測る（線の太さも含めて、枠の内側）

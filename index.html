@@ -155,7 +155,7 @@ html,body{overscroll-behavior-x:none}
 .install a.btn{text-decoration:none;text-align:center}
 .install .btn.sm{padding:7px 12px}
 .ic-inline{display:inline-block;vertical-align:-3px}
-.install .x{width:32px;height:32px;display:grid;place-items:center;color:var(--sub);flex:none}
+.install .x{width:44px;height:44px;margin:-8px -10px -8px 0;display:grid;place-items:center;color:var(--sub);flex:none}   /* 44px to tap; the negative margins keep the banner as tall as before */
 .empty{text-align:center;padding:34px 12px;color:var(--sub)}
 .exp0{padding:6px 12px 0;white-space:nowrap}.exp0 b{display:block;font-size:calc(16px*var(--ts));margin-bottom:2px}.exp0 span{display:block;font-size:calc(14px*var(--ts))}.exp0 .btn{width:min(100%,280px);margin:16px auto 0;padding:13px 18px;font-size:calc(15px*var(--ts))}
 .mem-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
@@ -243,7 +243,6 @@ html,body{overscroll-behavior-x:none}
 .ticket.m{border-radius:20px}.ticket.m .t-top{padding:10px 18px 8px}.ticket.m .t-amount{font-size:calc(30px*var(--ts));line-height:1.15}.ticket.m .t-bar{height:6px;margin-top:6px}
 .ticket.m .t-bot{margin:0 18px;padding:8px 0 10px;border-top:2px dashed rgba(255,255,255,.28)}.ticket.m .t-bot b{font-size:calc(16px*var(--ts))}.ticket.m .t-bot .t-label{font-size:calc(12px*var(--ts))}
 .ticket.m .t-hero{margin-top:2px}.ticket.m .t-hero b{font-size:calc(17px*var(--ts));font-weight:700}.ticket.m .t-hero b.warn{color:#ffbcb6}.ticket.m .t-foot{margin-top:2px}.ticket.m .t-foot .t-label{font-size:calc(12px*var(--ts))}.ticket.m .t-foot b{font-size:calc(14px*var(--ts));opacity:1;margin-left:2px}
-.ufold{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 36px);margin:0 18px;padding:8px 0 10px;border-top:2px dashed rgba(255,255,255,.28);font-size:calc(12px*var(--ts));color:rgba(255,255,255,.8);text-align:left}.ufold em{font-style:normal;color:#ffbcb6;margin-left:6px;font-weight:700}
 .ticket.c{border-radius:16px;padding:9px 16px 11px}.ticket.c .t-amount{font-size:calc(22px*var(--ts));line-height:1.2}.ticket.c .t-bar{height:5px;margin-top:6px}
 
 /* lists */
@@ -439,7 +438,6 @@ textarea.copybox{width:100%;height:110px;font:inherit;font-size:calc(14px*var(--
 .ticket.m.stub{display:flex;position:relative;--stub:calc(112px*var(--ts));border-radius:16px}
 .ticket.m.stub .tk-l{flex:1;min-width:0}.ticket.m.stub .t-top{padding:11px 12px 12px 18px}.ticket.m.stub .t-foot{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.foot-more{flex:none;display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;font-size:calc(12px*var(--ts));color:rgba(255,255,255,.8);padding:2px 0 2px 16px;white-space:nowrap}.foot-more.over{color:#ffbcb6;font-weight:700}
 .ticket.m.stub .t-amount{font-variant-numeric:tabular-nums;white-space:nowrap}.ticket.m.stub .t-foot{margin-top:2px}.ticket.m.stub .t-foot .t-label{font-size:calc(12px*var(--ts))}.ticket.m.stub .t-foot b{font-size:calc(13px*var(--ts));font-weight:700}
-.ticket.m.stub .ufold{width:calc(100% - 30px);margin:0 12px 0 18px}
 .tk-s{flex:none;width:var(--stub);border-left:2px dashed rgba(255,255,255,.3);padding:12px 12px 10px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}
 .nb{white-space:nowrap}.plan{border:1.5px dashed var(--dash);border-radius:14px;background:var(--cream);padding:10px 14px;margin:0 0 12px}.plan-h{font-family:var(--mono);font-size:calc(12px*var(--ts));letter-spacing:.06em;color:var(--sub)}.plan-b{font-size:calc(16px*var(--ts));margin-top:4px}.plan-b b{font-size:calc(20px*var(--ts));font-variant-numeric:tabular-nums}.plan-s{font-size:calc(13px*var(--ts));color:var(--sub);margin-top:3px}.slog-rest .t{color:var(--sub)}   /* v197: was opacity .75 on the whole row: the grey text fell to 3.2:1 */.item b.neg{color:var(--bad)}
 .plan-go{width:100%;margin-top:10px;padding:11px 14px}
@@ -2046,12 +2044,6 @@ function usageMore(t){
   const by = catSums(t), capOver = CATS.some(c => caps[c[0]] && (by[c[0]] || 0) > caps[c[0]]);
   return { btn: '<button type="button" class="foot-more' + (capOver ? ' over' : '') + '" data-a="usage-toggle" aria-expanded="' + open + '">' + (open ? '内訳を閉じる' : capOver ? '上限超え ›' : '内訳 ›') + '</button>', fold: open ? usageBar(t, true) : '' };
 }
-function usageFold(t){
-  const caps = t.caps || {}, hasCaps = Object.keys(caps).length > 0;
-  if (!t.expenses.length && !hasCaps) return usageBar(t, true);   // nothing to fold yet: the one line that offers the limits
-  const by = catSums(t), top = CATS.filter(c => by[c[0]]).sort((x, y) => by[y[0]] - by[x[0]]).slice(0, 3), capOver = CATS.some(c => caps[c[0]] && (by[c[0]] || 0) > caps[c[0]]), open = ui.usageOpen || !!ui.catF;
-  return (open ? usageBar(t, true) : '') + '<button type="button" class="ufold" data-a="usage-toggle" aria-expanded="' + open + '"><span>' + (open ? '内訳を閉じる' : '内訳：' + (top.map(c => c[2] + ' ' + by[c[0]].toLocaleString('ja-JP')).join('・') || 'なし') + (capOver ? '<em>上限超え</em>' : '')) + '</span><span class="chev' + (open ? ' open' : '') + '">' + icon('chev', 16) + '</span></button>';
-}
 function usageBar(t, inCard){   // the share of each category (a tap opens the limits); a category with a limit shows "used／limit", in red when over
   const caps = t.caps || {}, hasCaps = Object.keys(caps).length > 0, sp = total(t), by = catSums(t);
   if (!t.expenses.length && !hasCaps) return '<button class="usage thin' + (inCard ? ' in' : '') + '" data-a="caps-edit">カテゴリごとの上限を決める ›</button>';
@@ -2922,11 +2914,13 @@ function viewSheet(){
   }
   if (s.type === 'join-share'){
     const jt = s.trip, canLine = lineAcct.login && !lineAcct.user, inLine = !!lineAcct.user; ttl = '「' + jt.name + '」に招待されました';
-    body = '<div class="panel" style="margin-top:12px"><div class="num">' + esc(jt.name) + '</div><div class="sub">' + fmtDate(jt.start) + ' - ' + fmtDate(jt.end) + '・メンバー ' + jt.members.length + '人・支出 ' + jt.expenses.length + '件</div></div>' +
+    body = '<div class="panel" style="margin-top:12px"><div class="num">' + esc(jt.name) + '</div><div class="sub">' + fmtDate(jt.start) + ' - ' + fmtDate(jt.end) + '・メンバー ' + jt.members.length + '人・支出 ' + jt.expenses.length + '件</div>' + (jt.members.length ? '<div class="sub sm" style="margin-top:2px">' + jt.members.slice(0, 6).map(m => esc(m.name)).join('・') + (jt.members.length > 6 ? '…ほか' : '') + '</div>' : '') + '</div>' +
       (canLine ? '<div class="jline"><button type="button" class="lineg" data-a="join-line-login"><img src="icons/line-login-icon.png" alt=""><span>LINEでログインして参加</span></button><ul class="jben"><li><b aria-hidden="true">✓</b>精算のお知らせが、あなたのLINEに届きます</li><li><b aria-hidden="true">✓</b>名前は、LINEの名前が入ります</li><li><b aria-hidden="true">✓</b>端末を替えても、旅行を戻せます</li></ul><div class="jor">または、ログインせずに</div></div>' : '') +
       '<label class="lab" for="j-name">あなたの名前</label><input class="field" id="j-name" type="text" maxlength="50" value="' + esc(s.name) + '" placeholder="例：みく">' + (inLine && s.name && s.name === lineName() ? '<div class="sub sm" style="margin-top:4px">LINEの名前が入っています。変えられます。</div>' : '') +
-      (jt.members.length ? '<span class="lab">すでに参加している人（別の端末から入り直すとき）</span><div class="chips">' + jt.members.map(m => '<button class="chip ' + (s.pick === m.id ? 'on' : '') + '" data-a="join-pick" data-v="' + m.id + '" aria-pressed="' + (s.pick === m.id) + '">' + av(jt, m.id) + esc(m.name) + '</button>').join('') + '</div><div class="sub sm" style="margin-top:6px">自分が、すでにこの旅行に参加しているときだけ、選びます。ほかの人の名前は、選ばないでください。</div>' : '') +
-      '<div class="panel" style="margin-top:12px;padding:10px 12px;font-size:calc(13px*var(--ts));line-height:1.6"><b>参加のしかた</b><br>① あなたの名前を' + (s.name ? '確かめます' : '入れます') + '<br>② ［' + (canLine ? '名前だけで参加する' : '参加する') + '］を押します<div class="sub sm" style="margin-top:2px">参加すると、支出と精算を、見て、記録できます。' + (canLine ? 'あとからLINEでログインしても、いまの名前のまま、精算のお知らせが届くようになります。' : inLine ? 'LINEでログインしているので、精算のお知らせが、あなたのLINEに届きます。' : '') + '</div></div>';
+      (canLine ? '<div class="sub sm" style="margin-top:6px">あとからLINEでログインしても、いまの名前のまま、精算のお知らせが届くようになります。</div>' : inLine ? '<div class="sub sm" style="margin-top:6px">LINEでログインしているので、精算のお知らせが、あなたのLINEに届きます。</div>' : '') +
+      (jt.members.length ? (s.pick || s.showPick
+        ? '<span class="lab">すでに参加している人（別の端末から入り直すとき）</span><div class="chips">' + jt.members.map(m => '<button class="chip ' + (s.pick === m.id ? 'on' : '') + '" data-a="join-pick" data-v="' + m.id + '" aria-pressed="' + (s.pick === m.id) + '">' + av(jt, m.id) + esc(m.name) + '</button>').join('') + '</div><div class="sub sm" style="margin-top:6px">自分が、すでにこの旅行に参加しているときだけ、選びます。ほかの人の名前は、選ばないでください。</div>'
+        : '<button type="button" class="link" data-a="join-showpick" style="min-height:44px;margin-top:4px">以前にも参加したことがある人は、こちら</button>') : '');
     foot = err + '<button class="btn" data-a="join-share-go"' + (s.busy ? ' disabled' : '') + '>' + (canLine ? '名前だけで参加する' : '参加する') + '</button><button class="link" data-a="close-sheet">やめる</button>';
   }
   if (s.type === 'csv-import'){
@@ -3593,12 +3587,13 @@ document.addEventListener('click', e => {
       er => { if (ui.sheet && ui.sheet.type === 'join-paste'){ ui.sheet.busy = false; ui.sheet.err = Share.errText(er); render(); } }); }
   }
   else if (a === 'join-line-login'){ readSheet(); lsSet(PENDING_JOIN, JSON.stringify({ token: s.token, t: Date.now() })); lineLogin(); return; }   // v207: the invitation is remembered, so it comes back after the login
+  else if (a === 'join-showpick'){ readSheet(); s.showPick = true; }
   else if (a === 'join-pick'){ readSheet(); s.pick = el.getAttribute('data-v'); s.name = ''; }
   else if (a === 'join-share-go'){
     readSheet(); const jt = s.trip, nm = (s.name || '').trim();
-    if (!s.pick && !nm) s.err = '名前を入力するか、すでに参加している自分を選んでください。';
-    else if (!s.pick && jt.members.some(m => m.name === nm)) s.err = '同じ名前のメンバーがいます。リストから選んでください。';
-    else if (!s.pick && jt.members.length >= 12) s.err = 'メンバーは12人までです。リストから選んでください。';
+    if (!s.pick && !nm){ s.err = '名前を入力するか、すでに参加している自分を選んでください。'; s.showPick = true; }
+    else if (!s.pick && jt.members.some(m => m.name === nm)){ s.err = '同じ名前のメンバーがいます。リストから選んでください。'; s.showPick = true; }
+    else if (!s.pick && jt.members.length >= 12){ s.err = 'メンバーは12人までです。リストから選んでください。'; s.showPick = true; }
     else {
       let me = s.pick;
       jt.share = { token: s.token, me: null, rev: s.rev, snap: Sync.flatten([jt]), dirty: false };   // what the server has right now
