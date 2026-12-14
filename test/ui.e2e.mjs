@@ -585,6 +585,13 @@ try {
         assert.ok(f.over <= 1, k + ' fits ' + w + 'x' + h + ': ' + JSON.stringify(f)); }
       await c12.close(); }
 
+  // iPhone Duo opened (about 890x626): the trip screen is two columns (budget left, list right); the outer screen (466x678) and a phone on its side (844x390) keep one column
+  for (const [w, h, cols] of [[890, 626, 2], [466, 678, 1], [844, 390, 1]]) { const c13 = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c13.newPage(); await q.goto('http://localhost:8797/'); await q.waitForSelector('.home0, .home1');
+    for (const tab of ['exp', 'save', 'settle']) { await q.evaluate(code => new Function(code)(), "const ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })); const ex = []; for (let i = 0; i < 8; i++) ex.push({ id: 'e' + i, title: '食事' + i, amount: 3200, payer: 'm0', cat: 'food', date: todayStr(), split: ['m0', 'm1', 'm2'] }); const t = { id: 't1', name: '福岡', start: todayStr(), end: addDays(todayStr(), 2), budget: 80000, members: ms, expenses: ex, adjustments: [], settlements: [], paid: {}, received: {}, savings: { m0: 12000 }, savelog: {} }; state.trips = [t]; ui.tripId = 't1'; ui.view = 'trip'; ui.sheet = null; ui.tab = '" + tab + "'; render();"); await q.waitForTimeout(150);
+      const f = await q.evaluate(() => { const sc = document.querySelector('#app > .scroll'), r = sc.getBoundingClientRect(), n = document.querySelector('#app > .nav').getBoundingClientRect(), tp = document.querySelector('#app > .top').getBoundingClientRect(); return { hover: document.documentElement.scrollWidth - innerWidth, side: r.left > tp.right - 1, navTop: n.top, scBottom: r.bottom }; });
+      assert.equal(f.hover, 0, 'no sideways scroll ' + w + 'x' + h + ' ' + tab); assert.equal(f.side ? 2 : 1, cols, 'columns ' + w + 'x' + h + ' ' + tab + ': ' + JSON.stringify(f)); assert.ok(f.scBottom <= f.navTop + 1, 'the list ends above the tab bar ' + w + 'x' + h + ' ' + tab); }
+    await c13.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
