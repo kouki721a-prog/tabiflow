@@ -2032,7 +2032,7 @@ function memRow(t){   // the members (v217: the mascot and the invite button lef
   return '<div class="mem-row"><div class="avs">' + t.members.map(m => av(t, m.id)).join('') + '<span class="sr">メンバー：' + esc(t.members.map(m => m.name).join('、')) + '</span></div></div>';
 }
 const maruBtn = () => '<button class="maru-btn" data-a="maru-open" aria-label="たびまるに聞く">' + tabimaru(17) + '</button>';
-const showInviteChip = t => (!t.share || t.members.length < 2) && status(t)[0] !== '終了' && (ui.tab === 'exp' || ui.tab === 'save');   // v217: until the trip is shared and somebody has joined (after that, more people are invited from its settings)
+const showInviteChip = t => status(t)[0] !== '終了' && (ui.tab === 'exp' || ui.tab === 'save');   // v217: it stays after somebody has joined (another friend can always be invited from here)
 function subBar(t){   // v217: the row above the tabs: the invite chip on the left (until the trip is shared), and on the savings and settle tabs the mascot on the right (the record tab has it in the route row)
   const chip = showInviteChip(t) ? '<button class="btn line sm nav-inv" data-a="invite" data-id="' + t.id + '"' + (ui.inviting === t.id ? ' disabled' : '') + '>' + (ui.inviting === t.id ? '準備しています…' : '＋ 友だちを招待') + '</button>' : '', mr = ui.tab === 'exp' ? '' : maruBtn();
   return chip || mr ? '<div class="invbar">' + chip + mr + '</div>' : '';
