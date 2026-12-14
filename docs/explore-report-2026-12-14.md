@@ -29,7 +29,8 @@
 - **理由（効果）**: 初めて参加する人が、他人の名前のチップを誤って押すと「その人」として入ってしまう。一覧が最初から見えていることが、その事故の入口だった。小さい端末でも、名前欄と［参加する］が、スクロールなしで見える。データの形・参加の処理は、変えていない。
 
 ## 2. テスト結果
-- `npm test` / `npm run test:ui` / `npm run test:share` / `npm run test:account`: 最終実行の結果は、PR の説明に記載。
+- `npm test`・`npm run test:ui`・`npm run test:share`・`npm run test:account`・`node test/launch-check.js`: **すべて通過**（最終のコミットで確認）。
+- `npm run test:notify`: worker を触っていないが、念のため実行（結果は PR の説明に記載）。
 - 追加したテスト（`test/ui.e2e.mjs`）: 参加画面が3つの大きさ（LINEあり・なし）で1画面に収まる／一覧が折りたたまれている／［参加のしかた］がない／折りたたみボタンが44px／［×］が44px。
 - worker は触っていない。
 
