@@ -531,6 +531,17 @@ try {
       await q.setViewportSize(vp0); await q.click('[data-a=close-sheet]'); }
     await q.click('[data-a=settings]'); await q.click('[data-a=set-more]'); assert.strictEqual(await q.locator('.sheet [data-a=recap]').count(), 1, 'also from the trip settings'); await q.click('[data-a=close-sheet]'); await c5.close(); }
 
+    // the "again" chip (記録タブ): the newest expense in one tap, dated today, with 元に戻す
+    { const c7 = await b.newContext({ viewport: { width: 390, height: 780 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c7.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      await q.evaluate(() => { const d = todayStr(), ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })); state.trips = [{ id: 't1', name: '福岡', start: d, end: addDays(d, 2), budget: 80000, members: ms, expenses: [], adjustments: [], settlements: [], paid: {}, received: {}, savings: {}, savelog: {} }]; ui.tripId = 't1'; ui.view = 'trip'; ui.tab = 'exp'; ui.sheet = null; render(); });
+      assert.strictEqual(await q.locator('[data-a=repeat-exp]').count(), 0, 'nothing recorded: no chip');
+      await q.evaluate(() => { const t = state.trips[0]; t.expenses.push({ id: 'e1', title: 'ゴールデンコースの夕食', amount: 3200, payer: 'm1', cat: 'food', date: todayStr(), split: ['m0', 'm1'] }); render(); });
+      const ch = q.locator('[data-a=repeat-exp]'); assert.strictEqual(await ch.count(), 1); assert.strictEqual((await ch.innerText()).trim(), '↻ ゴールデンコース… 3,200円', 'the title is cut at 8 characters, the amount is not'); assert.ok((await ch.boundingBox()).height >= 43.5, '44px');
+      await ch.click(); await q.waitForTimeout(300);
+      const r = await q.evaluate(() => state.trips[0].expenses.map(e => [e.title, e.amount, e.payer, e.split.join(), e.date === todayStr(), !!e.id]));
+      assert.deepStrictEqual(r, [['ゴールデンコースの夕食', 3200, 'm1', 'm0,m1', true, true], ['ゴールデンコースの夕食', 3200, 'm1', 'm0,m1', true, true]], 'recorded again, as it was'); assert.ok((await q.innerText('.toast')).includes('を記録しました'), 'the notice');
+      await q.click('.toast [data-a=undo]'); await q.waitForTimeout(200); assert.strictEqual(await q.evaluate(() => state.trips[0].expenses.length), 1, '元に戻す removes it'); await c7.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
@@ -552,7 +563,7 @@ try {
       assert.ok(await q.locator('.qchips [data-a=quick-chip]').count() >= 5, 'usual contents are offered'); assert.strictEqual(await q.evaluate(() => document.activeElement && document.activeElement.id === 'q-quick'), false, 'the keyboard does not open by itself');
       await q.click('.qchips [data-a=quick-chip][data-v="タクシー"]'); assert.strictEqual(await q.inputValue('#q-quick'), 'タクシー ', 'the content is in the box'); assert.strictEqual(await q.evaluate(() => document.activeElement && document.activeElement.id === 'q-quick' && document.activeElement.getAttribute('inputmode') === 'numeric'), true, 'tapping a chip opens the number keyboard');
       await q.keyboard.type('1500'); await q.press('#q-quick', 'Enter'); await see(q, 'タクシー 1,500円を記録しました'); await q.waitForTimeout(300);
-      assert.strictEqual(await q.locator('.qchips .qchip').first().getAttribute('data-v'), 'タクシー', 'what was just used moves to the front');
+      assert.strictEqual(await q.locator('.qchips [data-a=quick-chip]').first().getAttribute('data-v'), 'タクシー', 'what was just used moves to the front');
       await q.click('[data-a=undo]').catch(() => {}); await q.waitForTimeout(200); }
     await q.fill('#q-quick', '夕食 2000円'); await q.press('#q-quick', 'Enter'); await see(q, '夕食 2,000円を記録しました');
     assert.strictEqual(await q.locator('.item[data-a=edit-exp]').count(), 1); assert.strictEqual(await q.inputValue('#q-quick'), '', 'the field is emptied');
