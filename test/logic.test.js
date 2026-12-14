@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed};')();
+const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -70,6 +70,15 @@ for (const f of [t => { t.name = '  '; }, t => { t.budget = 0; }, t => { t.end =
 { const t = raw(); t.expenses.push({ id: 'e2', amount: 5, payer: 'nobody', cat: 'food', date: '2026-08-13', split: ['a'] }, { id: 'e3', amount: 5, payer: 'a', cat: 'weapons', date: '2026-08-13', split: ['a'] }, { id: 'e4', amount: 5, payer: 'a', cat: 'food', date: '2026-08-13', split: ['ghost'] });
   assert.strictEqual(L.sanitizeTrip(t, 'x').expenses.length, 1, 'rows that cannot be valid are dropped'); }
 assert.strictEqual(L.sanitizeTrip(null, 'x'), null); assert.strictEqual(L.sanitizeTrip('str', 'x'), null);
+{ // the invitation text: who, which trip, when, how many, then the link
+  const I = L.inviteText, U = 'https://x.dev/#t=abc', mem = n => Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: 'x' + i }));
+  assert.strictEqual(I({ name: '福岡', start: '2027-03-02', end: '2027-03-05', members: mem(3) }, 'あおい', U), 'あおいさんが、「福岡」の割り勘に招待しています。\n3/2〜3/5・3人\n' + U);
+  assert.strictEqual(I({ name: '京都', start: '2027-05-10', end: '2027-05-11', members: mem(2) }, 'みく', U), 'みくさんが、「京都」の割り勘に招待しています。\n5/10〜5/11・ふたり\n' + U);
+  assert.strictEqual(I({ name: '福岡', start: '2027-03-02', end: '2027-03-05', members: mem(1) }, 'あおい', U), 'あおいさんが、「福岡」の割り勘に招待しています。\n3/2〜3/5\n' + U, 'alone: no head count');
+  assert.strictEqual(I({ name: '年末', start: '2027-12-30', end: '2028-01-02', members: mem(4) }, 'たろうじろうさぶろうしろう', U), 'たろうじろうさぶ…さんが、「年末」の割り勘に招待しています。\n2027/12/30〜2028/1/2・4人\n' + U, 'across years: with years; the name is cut at 8');
+  assert.strictEqual(I({ name: '日帰り', start: '2027-03-02', end: '2027-03-02', members: mem(2) }, '', U), '「日帰り」の割り勘に参加してね。\n3/2・ふたり\n' + U, 'one day; no sender name');
+  assert.strictEqual(I({ name: '福岡', start: 'x', end: '', members: [] }, ' ', ''), '「福岡」の割り勘に参加してね。', 'broken dates and nobody: just the line');
+}
 console.log('logic tests passed');
 
 // search: every word must match; full-width characters are normalised

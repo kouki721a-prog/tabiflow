@@ -1171,6 +1171,17 @@ function themeKey(id, saved){
 }
 /* ふたり旅の言い方 (v183): with exactly two people the app says "ふたり" instead of "みんな" / "全員" / "2人". */
 function crewWord(t){ return t.members.length === 2 ? 'ふたり' : 'みんな'; }
+/* The text sent with an invitation (LINE / share sheet): who invites, which trip, when, and how many, before the link. The sender name is cut at 8 characters; the trip name is kept whole. */
+function inviteText(t, fromName, url){
+  const md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), ymd = x => Number(x.slice(0, 4)) + '/' + md(x);
+  const ok = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+  let when = '';
+  if (ok(t.start) && ok(t.end)) when = t.start === t.end ? md(t.start) : (t.start.slice(0, 4) === t.end.slice(0, 4) ? md(t.start) + '〜' + md(t.end) : ymd(t.start) + '〜' + ymd(t.end));
+  const n = (t.members || []).length, crew = n === 2 ? 'ふたり' : n > 2 ? n + '人' : '';
+  const chars = Array.from(String(fromName || '').trim()), who = chars.length ? chars.slice(0, 8).join('') + (chars.length > 8 ? '…' : '') + 'さんが、' : '';
+  const info = [when, crew].filter(Boolean).join('・');
+  return who + '「' + t.name + '」の割り勘に' + (who ? '招待しています。' : '参加してね。') + (info ? '\n' + info : '') + (url ? '\n' + url : '');
+}
 /* ===== LOGIC_END ===== */
 
 const CATS = [['transport','交','交通',214],['stay','宿','宿泊',262],['food','食','食事',30],['sight','遊','観光',158],['gift','土','お土産',332],['other','他','その他',200]];
@@ -3426,7 +3437,7 @@ document.addEventListener('click', e => {
       let url = null;
       try {
         if (!tr.share) await startShare(tr);   // makes the share link first (the trip keeps working offline until then)
-        if (tr.share){ url = 'https://line.me/R/msg/text/?' + encodeURIComponent('「' + tr.name + '」の割り勘に参加してね。\n' + Share.linkFor(tr.share.token, location)); }
+        if (tr.share){ url = 'https://line.me/R/msg/text/?' + encodeURIComponent(inviteText(tr, (tr.members.find(x => x.id === meId(tr)) || {}).name, Share.linkFor(tr.share.token, location))); }
       } finally { ui.inviting = null; if (keep){ ui.view = 'trip'; ui.tripId = tr.id; } else { ui.view = 'home'; ui.tripId = null; } render(); }   // startShare gives the trip a new id
       if (url) location.href = url;   // opens LINE with the message ready to send
     })();
@@ -3606,7 +3617,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'share-start'){ readSheet(); s.sharing = true; startShare(t).then(() => { if (ui.sheet) ui.sheet.sharing = false; render(); }); }
   else if (a === 'share-copy'){
-    const url = Share.linkFor(t.share.token, location), text = '「' + t.name + '」の割り勘に参加してね。';
+    const url = Share.linkFor(t.share.token, location), text = inviteText(t, (t.members.find(x => x.id === meId(t)) || {}).name, '');
     if (navigator.share){ navigator.share({ title: 'Tabiflow', text: text, url: url }).catch(() => {}); }
     else { try { navigator.clipboard.writeText(text + '\n' + url).then(() => flash('コピーしました'), () => {}); } catch(err){} const el2 = document.getElementById('s-sharelink'); if (el2) el2.select(); }
     return;
