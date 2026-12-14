@@ -408,7 +408,8 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .chkbox{width:22px;height:22px;border-radius:7px;border:2px solid var(--ink);display:grid;place-items:center;flex:none;color:var(--card)}.chkbox.on{background:var(--ink)}.aichk{text-align:left;width:100%;gap:10px}
 .aibtn{padding:0 10px!important;display:grid;place-items:center}.aibtn svg{display:block}
 .quick{display:flex;gap:8px;align-items:stretch;margin-top:4px}.quick .field{flex:1;min-width:0;padding:11px 14px}.quick .btn{width:auto;padding:0 16px;flex:none}
-.recap-img{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:16px;margin-top:10px;background:var(--navy)}
+.capbox{white-space:pre-wrap;word-break:break-all;margin:0 0 4px;padding:8px 10px;background:var(--cream);border:1px dashed var(--dash);border-radius:10px;font-size:calc(12.5px*var(--ts));line-height:1.5;color:var(--sub)}.capsw{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 0 0 4px;background:transparent;border:0;font:inherit;font-size:calc(14px*var(--ts));color:var(--ink);text-align:left}
+.recap-img{display:block;width:100%;max-height:min(58vh,calc(100vh - 322px));object-fit:contain;border-radius:16px;margin-top:10px;background:var(--navy)}
 .hint{min-height:20px;font-size:calc(14px*var(--ts));color:var(--sub);font-weight:500}
 
 /* tab bar */
@@ -1181,6 +1182,17 @@ function inviteText(t, fromName, url){
   const chars = Array.from(String(fromName || '').trim()), who = chars.length ? chars.slice(0, 8).join('') + (chars.length > 8 ? '…' : '') + 'さんが、' : '';
   const info = [when, crew].filter(Boolean).join('・');
   return who + '「' + t.name + '」の割り勘に' + (who ? '招待しています。' : '参加してね。') + (info ? '\n' + info : '') + (url ? '\n' + url : '');
+}
+/* The text that goes with the recap image when it is shared (d = recapData): "福岡 12/1〜12/3（3日間）・3人の旅". With withAmount, a second line with the total and the per-person amount. */
+function recapCaption(d, withAmount){
+  const md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), ymd = x => Number(x.slice(0, 4)) + '/' + md(x), yen2 = n => Number(n).toLocaleString('ja-JP') + '円';
+  const ok = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+  let when = '';
+  if (ok(d.start) && ok(d.end)) when = d.start === d.end ? md(d.start) : (d.start.slice(0, 4) === d.end.slice(0, 4) ? md(d.start) + '〜' + md(d.end) : ymd(d.start) + '〜' + ymd(d.end));
+  const n = (d.members || []).length, crew = n === 2 ? 'ふたりの旅' : n > 2 ? n + '人の旅' : '';
+  let line = d.name + (when ? ' ' + when : '') + (d.days > 0 ? '（' + d.days + '日間）' : '') + (crew ? '・' + crew : '');
+  if (withAmount && d.total > 0) line += '\n' + (n >= 2 ? 'みんなで ' + yen2(d.total) + '（ひとり ' + yen2(d.per) + '）' : '合計 ' + yen2(d.total));
+  return line;
 }
 /* ===== LOGIC_END ===== */
 
@@ -2471,7 +2483,7 @@ function stampPop(list){
   a.onfinish = a.oncancel = () => d.remove();
 }
 function openRecap(t){
-  const cur = ui.sheet = { type: 'recap', url: null, file: null, err: '' }; render();
+  const cur = ui.sheet = { type: 'recap', url: null, file: null, err: '', trip: t, capAmt: false }; render();
   makeRecap(t).then(blob => { if (ui.sheet !== cur) return; if (!blob){ cur.err = 'まとめをつくれませんでした。支出を記録してから、もう一度お試しください。'; } else { cur.file = new File([blob], 'tabiwari-recap.png', { type: 'image/png' }); cur.url = URL.createObjectURL(blob); } render(); },
     () => { if (ui.sheet === cur){ cur.err = 'まとめをつくれませんでした。もう一度お試しください。'; render(); } });
 }
@@ -2946,7 +2958,8 @@ function viewSheet(){
     ttl = '旅のまとめ';
     const canShare = !!(navigator.canShare && s.file && navigator.canShare({ files: [s.file] }));
     body = s.err ? '' : s.url ? '<img class="recap-img" src="' + s.url + '" alt="旅のまとめの画像">' : '<div class="sub" style="margin-top:14px">画像をつくっています…</div>';
-    foot = err + (s.url ? (canShare ? '<button class="btn" data-a="recap-share">共有する</button>' : '<a class="btn" href="' + s.url + '" download="tabiwari-recap.png" style="text-align:center;text-decoration:none">画像を保存する</a><div class="sub sm" style="text-align:center;margin-top:6px">画像を長押しして、保存することもできます。</div>') : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
+    const rd = s.url && canShare && s.trip ? recapData(s.trip) : null;   // the words that go with the image: shown above the button, the amount only when switched on
+    foot = err + (rd ? '<div class="capbox" id="cap-text">' + esc(recapCaption(rd, !!s.capAmt)) + '</div><button class="capsw" data-a="cap-amt" role="switch" aria-checked="' + !!s.capAmt + '"><span>金額も、投稿の文に入れる</span><span class="sw" aria-checked="' + !!s.capAmt + '" aria-hidden="true"></span></button>' : '') + (s.url ? (canShare ? '<button class="btn" data-a="recap-share">共有する</button>' : '<a class="btn" href="' + s.url + '" download="tabiwari-recap.png" style="text-align:center;text-decoration:none">画像を保存する</a><div class="sub sm" style="text-align:center;margin-top:6px">画像を長押しして、保存することもできます。</div>') : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
   }
   if (s.type === 'contact'){
     ttl = 'ご意見・お問い合わせ';
@@ -3463,9 +3476,10 @@ document.addEventListener('click', e => {
   else if (a === 'line-cancel'){ lsSet(LINE_ATTEMPT, null); lineAcct.waiting = false; }
   else if (a === 'recap-nudge-no'){ let seen = []; try { seen = JSON.parse(lsGet(NUDGE_KEY)) || []; } catch(e){ /* none */ } seen.push(t.id); lsSet(NUDGE_KEY, JSON.stringify(seen.slice(-50))); render(); return; }
   else if (a === 'recap'){ openRecap(t); return; }
+  else if (a === 'cap-amt'){ s.capAmt = !s.capAmt; }
   else if (a === 'recap-share'){
     const f = s.file; if (!f) return;
-    navigator.share({ files: [f], title: t.name + ' のまとめ' }).catch(er => { if (er && er.name !== 'AbortError' && ui.sheet && ui.sheet.type === 'recap'){ ui.sheet.err = '共有できませんでした。画像を長押しして、保存してください。'; render(); } });
+    navigator.share({ files: [f], title: t.name + ' のまとめ', text: (rc0 => rc0 ? recapCaption(rc0, !!s.capAmt) : '')(recapData(t)) }).catch(er => { if (er && er.name !== 'AbortError' && ui.sheet && ui.sheet.type === 'recap'){ ui.sheet.err = '共有できませんでした。画像を長押しして、保存してください。'; render(); } });
     return;
   }
   else if (a === 'app-settings'){
