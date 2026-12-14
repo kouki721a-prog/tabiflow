@@ -124,7 +124,7 @@ try {
   assert.strictEqual(await A.p.locator('[data-a=invite]').count(), 1, 'one trip with only me: one invite button (the other trips have more members or are not mine alone)');
   const lineReq = A.p.waitForRequest(r => r.url().startsWith('https://line.me/R/msg/text/?'), { timeout: 12000 });
   await A.p.click('[data-a=invite]'); const sent = decodeURIComponent((await lineReq).url().split('?')[1]);
-  assert.ok(sent.includes('「招待旅行」の割り勘に参加してね。') && /#t=[A-Za-z0-9_-]{32}/.test(sent), 'the LINE message carries the trip name and the share link: ' + sent);
+  assert.ok(/「招待旅行」の割り勘に(招待しています。|参加してね。)/.test(sent) && /\d+\/\d+/.test(sent) && /#t=[A-Za-z0-9_-]{32}/.test(sent), 'the LINE message carries the trip name and the share link: ' + sent);
 
   // the same invite button on the trip screen ("＋招待"): stays on the trip screen and opens LINE
   await A.p.goto(base + '/'); await A.p.waitForSelector('.home1');   // the first invite left the app for LINE
