@@ -92,7 +92,7 @@ try {
   const e = await device(); await e.p.goto(base + '/'); await seeLogin(e.p);
   await newTrip(e.p, '消す旅'); await e.p.click('[data-a=home]'); await newTrip(e.p, '残す旅'); await e.p.click('[data-a=home]');
   await loginFlow(e); await e.p.waitForFunction(() => lineAcct.count === 2, null, { timeout: 12000 });
-  await e.p.locator('.trip', { hasText: '消す旅' }).click(); await e.p.click('[data-a=settings]'); await e.p.click('[data-a=ask-del-trip]'); await e.p.click('[data-a=del-trip]'); await see(e.p, '旅行を削除しました');
+  await e.p.locator('.trip', { hasText: '消す旅' }).click(); await e.p.click('[data-a=settings]'); await e.p.click('[data-a=set-more]'); await e.p.click('[data-a=ask-del-trip]'); await e.p.click('[data-a=del-trip]'); await see(e.p, '旅行を削除しました');
   await backupHas(e.p, it => it.some(x => x.deleted && x.name === '消す旅'));
   await e.p.click('[data-a=app-settings]'); await e.p.click('[data-a=line-account]'); await e.p.click('[data-a=line-logout]'); await see(e.p, 'ログアウトしました');
   await loginFlow(e); await noRestoreSheet(e.p);

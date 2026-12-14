@@ -176,13 +176,13 @@ try {
 
   // CSV import: preview first, bad rows are skipped, duplicates are not added twice, and the whole import can be undone
   const csv = '日付,内容,カテゴリ,金額,払った人,割り勘の対象\n2026-11-02,ラーメン,食事,900,あおい,あおい\n2026-11-02,朝食,食事,1000,あおい,あおい\n2026-11-03,誰か,食事,500,たろう,あおい\n';
-  await p.click('[data-a=settings]'); await p.setInputFiles('#csv-file', { name: 'trip.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+  await p.click('[data-a=settings]'); await p.click('[data-a=set-more]'); await p.setInputFiles('#csv-file', { name: 'trip.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
   await see(p, 'CSVを取り込む'); await see(p, '追加する支出：'); await see(p, '2件を取り込む'); await see(p, '4行目'); await see(p, '「たろう」は、この旅行のメンバーにいません');
   await p.click('[data-a=csv-import-go]'); await see(p, '2件を取り込みました'); await see(p, 'ラーメン'); assert.strictEqual((await names()).length, 8);
   await p.click('[data-a=undo]'); await see(p, '取り込みを取り消しました'); assert.deepStrictEqual(await names(), before);
 
   // undo after deleting a whole trip
-  await p.click('[data-a=settings]'); await p.click('[data-a=ask-del-trip]'); await p.click('[data-a=del-trip]');
+  await p.click('[data-a=settings]'); await p.click('[data-a=set-more]'); await p.click('[data-a=ask-del-trip]'); await p.click('[data-a=del-trip]');
   await see(p, '旅行を削除しました'); await see(p, '旅のお金を、片づけます');
   await p.click('[data-a=undo]'); await see(p, '元に戻しました'); await see(p, '箱根');
   assert.strictEqual(await p.locator('h1').count(), 1, 'the home page has one level-1 heading'); assert.ok(/箱根/.test(await p.textContent('.trip .sr') + await p.textContent('.trip')) && /メンバー：あおい/.test(await p.textContent('.trip .sr')));
@@ -519,7 +519,7 @@ try {
     await q.locator('.trip', { hasText: '精算前の旅' }).click(); await q.waitForSelector('.nav'); await q.click('[data-a=tab][data-t=exp]'); await q.waitForSelector('[data-a=recap]'); await q.click('.install [data-a=recap]'); await q.waitForSelector('.recap-img');
     const dim = await q.$eval('.recap-img', im => im.decode().then(() => [im.naturalWidth, im.naturalHeight])); assert.deepStrictEqual(dim, [1080, 1920], 'recap image size');
     assert.ok(await q.locator('a[download="tabiwari-recap.png"], [data-a=recap-share]').count() >= 1, 'a way to save or share it'); await q.click('[data-a=close-sheet]');
-    await q.click('[data-a=settings]'); assert.strictEqual(await q.locator('.sheet [data-a=recap]').count(), 1, 'also from the trip settings'); await q.click('[data-a=close-sheet]'); await c5.close(); }
+    await q.click('[data-a=settings]'); await q.click('[data-a=set-more]'); assert.strictEqual(await q.locator('.sheet [data-a=recap]').count(), 1, 'also from the trip settings'); await q.click('[data-a=close-sheet]'); await c5.close(); }
 
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
@@ -920,13 +920,21 @@ try {
     await q.addInitScript(() => { const x = new Date(), t = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); localStorage.setItem('tabiwari.noinstall', '1');
       const base = { start: t, end: t, budget: 50000, members: [{ id: 'a', name: 'あおい', pos: 0 }], paid: {}, savings: {}, settlements: [], adjustments: [] };
       localStorage.setItem('tabiwari.v1', JSON.stringify({ trips: [{ ...base, id: 't0', name: '支出なし', expenses: [] }, { ...base, id: 't1', name: '支出あり', expenses: [{ id: 'e', title: '食事', amount: 900, payer: 'a', cat: 'food', date: t, split: ['a'] }] }] })); });
-    await q.goto('http://localhost:8797/'); await q.locator('.trip', { hasText: '支出なし' }).click(); await q.waitForSelector('[data-a=settings]'); await q.click('[data-a=settings]'); await q.waitForSelector('.tiles');
+    await q.goto('http://localhost:8797/'); await q.locator('.trip', { hasText: '支出なし' }).click(); await q.waitForSelector('[data-a=settings]'); await q.click('[data-a=settings]'); await q.click('[data-a=set-more]'); await q.waitForSelector('.tiles');
     assert.deepStrictEqual((await q.locator('.tile').allTextContents()).map(t => t.trim()), ['CSV書き出し', 'CSV取り込み'], 'no expenses: no recap tile'); assert.strictEqual(await q.locator('.tile svg').count(), 2, 'with icons');
     assert.strictEqual(await q.locator('.delrow').count(), 1); assert.strictEqual(await q.evaluate(() => getComputedStyle(document.querySelector('.delrow')).color), 'rgb(194, 51, 45)', 'the delete is red');
     assert.ok(await q.evaluate(() => document.querySelector('.delrow').getBoundingClientRect().top - document.querySelector('.tiles').getBoundingClientRect().bottom > 1), 'and apart from the tiles (its own row)');
-    await q.click('[data-a=close-sheet]'); await q.click('[data-a=home]'); await q.locator('.trip', { hasText: '支出あり' }).click(); await q.waitForSelector('[data-a=settings]'); await q.click('[data-a=settings]'); await q.waitForSelector('.tiles');
+    await q.click('[data-a=close-sheet]'); await q.click('[data-a=home]'); await q.locator('.trip', { hasText: '支出あり' }).click(); await q.waitForSelector('[data-a=settings]'); await q.click('[data-a=settings]'); await q.click('[data-a=set-more]'); await q.waitForSelector('.tiles');
     assert.deepStrictEqual((await q.locator('.tile').allTextContents()).map(t => t.trim()), ['CSV書き出し', 'CSV取り込み', 'まとめ画像']);
     await q.click('[data-a=ask-del-trip]'); await q.waitForSelector('[data-a=del-trip]'); await q.waitForTimeout(500); assert.strictEqual(await q.locator('.delrow').count(), 0, 'asking again: the red row gives way to the confirm button'); assert.strictEqual(await q.evaluate(() => state.trips.length), 2, 'nothing deleted yet'); { const f = await q.evaluate(() => { const b = document.querySelector('.sheet-body'), d = document.querySelector('[data-a=del-trip]').getBoundingClientRect(); return { fit: b.scrollHeight <= b.clientHeight + 1, sc: b.scrollHeight, cl: b.clientHeight, vh: innerHeight, bt: d.bottom, tp: d.top, inView: d.bottom <= innerHeight && d.top >= 0 }; }); assert.ok(f.fit && f.inView, 'the delete confirm fits one screen and its button is on screen: ' + JSON.stringify(f)); await q.click('[data-a=del-trip-cancel]'); await q.waitForSelector('[data-a=ask-del-trip]'); await q.click('[data-a=ask-del-trip]'); await q.waitForSelector('[data-a=del-trip]'); }
+    // the trip settings fit one screen on a small phone (375x667), shared or not: name and budget share a row, and 書き出し・まとめ画像・削除 are folded behind one row
+    await q.click('[data-a=del-trip-cancel]'); await q.click('[data-a=close-sheet]'); await q.setViewportSize({ width: 375, height: 667 }); await q.waitForTimeout(200);
+    for (const shared of [false, true]) {
+      await q.evaluate(sh => { const t = state.trips.find(x => x.id === ui.tripId); t.share = sh ? { token: 'tok123456789', dirty: false, me: t.members[0].id } : undefined; ui.sheet = { type: 'settings', data: { name: t.name, start: t.start, end: t.end, budget: String(t.budget || '') } }; render(); }, shared); await q.waitForTimeout(250);
+      const f = await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return { over: sb.scrollHeight - sb.clientHeight, tiles: document.querySelectorAll('.tiles').length, del: document.querySelectorAll('.delrow').length, row: document.querySelector('[data-a=set-more]').getBoundingClientRect().height, same: Math.abs(document.getElementById('s-name').getBoundingClientRect().top - document.getElementById('s-budget').getBoundingClientRect().top) < 2 }; });
+      assert.ok(f.over <= 1 && f.tiles === 0 && f.del === 0 && f.row >= 43.5 && f.same, 'trip settings fit 375x667 (shared=' + shared + '): ' + JSON.stringify(f));
+    }
+    await q.evaluate(() => { ui.sheet = null; render(); }); await q.setViewportSize({ width: 390, height: 844 });
     assert.deepStrictEqual(qerrs, []); await c16.close(); }
 
   // a recorded expense: a small receipt flies into the budget ticket (0.86 s, then gone). With "reduce motion" nothing flies. A pressed stamp (the first records) takes the stage alone.
