@@ -2244,7 +2244,9 @@ function quickChips(t){
 /* ---- お問い合わせ (v147) ---- */
 const CT_KINDS = [['howto', '使い方'], ['bug', '不具合'], ['idea', 'ご要望'], ['other', 'その他']], CT_MAX = 1000, CT_RMAX = 500, CT_MAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 const deviceKind = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
-const appVerP = () => new Promise(res => { try { caches.keys().then(ks => { const k = ks.filter(x => /^tabiwari-v\d+$/.test(x)).sort().pop(); res(k ? k.replace('tabiwari-', '') : ''); }, () => res('')); } catch(e){ res(''); } });
+/* the version shown in the settings and sent with an inquiry: the cache is named after the build ("tabiwari-" + 12 hex characters, stamped from the file hashes; older builds had "tabiwari-v222"). The first 7 characters of the hash are enough to tell builds apart. */
+const verOf = ks => { const k = ks.filter(x => /^tabiwari-([0-9a-f]{7,}|v\d+)$/.test(x)).sort().pop(); if (!k) return ''; const v = k.slice(9); return /^v\d+$/.test(v) ? v : v.slice(0, 7); };
+const appVerP = () => new Promise(res => { try { caches.keys().then(ks => res(verOf(ks)), () => res('')); } catch(e){ res(''); } });
 async function ctCall(path, body){
   try { const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let d = null; try { d = await r.json(); } catch(e){} return { ok: r.ok, status: r.status, data: d }; }
   catch(e){ return { ok: false, status: 0, data: null }; }
@@ -3521,7 +3523,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'app-settings'){
     ui.sheet = { type: 'app-settings', ver: null };
-    try { caches.keys().then(ks => { const k = ks.filter(x => /^tabiwari-v\d+$/.test(x)).sort().pop(); if (k && ui.sheet && ui.sheet.type === 'app-settings'){ ui.sheet.ver = k.replace('tabiwari-', ''); render(); } }, () => {}); } catch(e){}
+    try { caches.keys().then(ks => { const v = verOf(ks); if (v && ui.sheet && ui.sheet.type === 'app-settings'){ ui.sheet.ver = v; render(); } }, () => {}); } catch(e){}
   }
   else if (a === 'pic-toggle'){
     const next = lineAcct.user.pic === false;
