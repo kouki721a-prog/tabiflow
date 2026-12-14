@@ -128,6 +128,7 @@ html,body{overscroll-behavior-x:none}
 .avs{display:flex}
 .avs .av{border:2px solid var(--card);margin-left:-8px}
 .avs .av:first-child{margin-left:0}
+.avs.many .av{margin-left:-15px}.avs.many .av:first-child{margin-left:0}.subrow>span:first-child{white-space:nowrap}
 .pill.wait{background:none;border:1.5px dashed var(--sub);color:var(--sub);padding:1px 9px}
 
 /* home */
@@ -1472,7 +1473,7 @@ async function captureShareHash(){
   const m = /[#&]t=([A-Za-z0-9_-]{32,64})/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
   const wait = ui.sheet = { type: 'join-loading' }; render();   // checking the link takes a moment on a slow connection
-  try { const sh = await beginJoin(m[1]); if (ui.sheet === wait){ ui.sheet = sh || null; render(); } } catch(e){ if (ui.sheet === wait){ ui.sheet = null; render(); } flash(Share.errText(e)); }
+  try { const sh = await beginJoin(m[1]); if (ui.sheet === wait){ ui.sheet = sh || null; render(); } } catch(e){ if (ui.sheet === wait){ ui.sheet = { type: 'join-paste', err: Share.errText(e), text: '', busy: false }; render(); } else flash(Share.errText(e)); }   // the message stays on the paste sheet (a toast vanished and left only the first page)
 }
 /* A tapped notification opens ./?trip=<id>&tab=settle (cold start) or sends the same URL to the open app (service worker message). */
 function openFromUrl(href){
@@ -2043,8 +2044,8 @@ function capNotice(t, before){   // "食事が、上限を 2,000円 超えまし
   const caps = t.caps || {}, now = catSums(t), hit = CATS.filter(c => caps[c[0]] && now[c[0]] > caps[c[0]] && (before[c[0]] || 0) <= caps[c[0]])[0];
   return hit ? hit[2] + 'が、上限を ' + yen(now[hit[0]] - caps[hit[0]]) + ' 超えました。' : '';
 }
-function memRow(t){   // the members (v217: the mascot and the invite button left the top edge: the mascot is in the route row, the invite is a chip above the tabs)
-  return '<div class="mem-row"><div class="avs">' + t.members.map(m => av(t, m.id)).join('') + '<span class="sr">メンバー：' + esc(t.members.map(m => m.name).join('、')) + '</span></div></div>';
+function memRow(t){   // the members (v217: the mascot and the invite button left the top edge: the mascot is in the route row, the invite is a chip above the tabs). With more than 7 the avatars overlap more, so 12 still fit beside the date on a narrow phone
+  return '<div class="mem-row"><div class="avs' + (t.members.length > 7 ? ' many' : '') + '">' + t.members.map(m => av(t, m.id)).join('') + '<span class="sr">メンバー：' + esc(t.members.map(m => m.name).join('、')) + '</span></div></div>';
 }
 const maruBtn = () => '<button class="maru-btn" data-a="maru-open" aria-label="たびまるに聞く">' + tabimaru(17) + '</button>';
 const showInviteChip = t => status(t)[0] !== '終了' && (ui.tab === 'exp' || ui.tab === 'save');   // v217: it stays after somebody has joined (another friend can always be invited from here)
@@ -3708,6 +3709,7 @@ document.addEventListener('click', e => {
     d.err = ''; d.errs = null;
     if (!d.name.trim()) errs.name = '旅行の名前を入力してください。';
     if (!(b > 0)) errs.budget = '予算を、1以上の数字で入力してください。';
+    else if (b > 1000000000) errs.budget = '予算が、大きすぎます（10億円まで）。桁を、確かめてください。';   // the same ceiling as one expense: a longer number breaks the cards
     if (!d.me.trim() && !lineName()) errs.me = 'あなたの名前を入力してください。メンバーの一覧に、この名前で表示されます。';
     if (Object.keys(errs).length){ d.errs = errs; setTimeout(() => { const f = document.querySelector('.field.bad'); if (f) f.scrollIntoView({ block: 'center' }); }, 0); }   // no focus: that would open the keyboard
     else if (d.end < d.start) d.err = '帰着日は、出発日と同じか、それ以降にしてください。';
@@ -3889,6 +3891,7 @@ document.addEventListener('click', e => {
     if (!d.name.trim()) s.err = '旅行の名前を入力してください。';
     else if (d.end < d.start) s.err = '帰着日は、出発日と同じか、それ以降にしてください。';
     else if (!(b > 0)) s.err = '予算を、1以上の数字で入力してください。';
+    else if (b > 1000000000) s.err = '予算が、大きすぎます（10億円まで）。桁を、確かめてください。';
     else {
       t.name = d.name.trim(); t.start = d.start; t.end = d.end; t.budget = b; save(); ui.sheet = null; render(); flash('保存しました'); return;
     }

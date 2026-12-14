@@ -592,6 +592,26 @@ try {
       assert.equal(f.hover, 0, 'no sideways scroll ' + w + 'x' + h + ' ' + tab); assert.equal(f.side ? 2 : 1, cols, 'columns ' + w + 'x' + h + ' ' + tab + ': ' + JSON.stringify(f)); assert.ok(f.scBottom <= f.navTop + 1, 'the list ends above the tab bar ' + w + 'x' + h + ' ' + tab); }
     await c13.close(); }
 
+  // overnight 2026-12-14 (1): a budget over 1,000,000,000 yen is refused (the same ceiling as one expense), when making a trip and when editing it; 1,000,000,000 itself is fine
+  { const c14 = await b.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c14.newPage(); await q.goto('http://localhost:8797/'); await q.waitForSelector('[data-a=new]');
+    await q.click('[data-a=new]'); await q.waitForSelector('#d-name'); await q.fill('#d-name', '大きな予算'); await q.fill('#d-me', 'あおい'); await q.fill('#d-budget', '1000000001'); await q.click('[data-a=save-trip]'); await q.waitForSelector('.ferr');
+    assert.ok((await q.innerText('.ferr')).includes('10億円まで'), 'budget ceiling on the new-trip form'); assert.strictEqual(await q.locator('[data-a=add-exp]').count(), 0, 'no trip was made');
+    await q.fill('#d-budget', '99999999999999999999'); await q.click('[data-a=save-trip]'); await q.waitForSelector('.ferr'); assert.strictEqual(await q.locator('[data-a=add-exp]').count(), 0);
+    await q.fill('#d-budget', '１，０００，０００，０００円'); await q.click('[data-a=save-trip]'); await q.waitForSelector('[data-a=add-exp]');
+    assert.ok((await q.innerText('.ticket')).includes('1,000,000,000円'), 'the 10億円 budget fits the card');
+    assert.strictEqual(await q.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no sideways scroll with a 10億円 budget');
+    await q.click('[data-a=settings]'); await q.waitForSelector('#s-budget'); await q.fill('#s-budget', '1000000001'); await q.click('[data-a=save-settings]'); await q.waitForTimeout(300);
+    assert.ok((await q.innerText('.sheet')).includes('10億円まで'), 'budget ceiling in the trip settings'); await c14.close(); }
+  // overnight (2): an invitation link that cannot be opened leaves its message on the paste sheet (the toast used to vanish and leave only the first page)
+  { const c15 = await b.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c15.newPage(); await q.goto('http://localhost:8797/#t=' + 'Y'.repeat(40)); await q.waitForSelector('.sheet textarea', { timeout: 6000 }); await q.waitForTimeout(2500);
+    const tx = await q.innerText('.sheet'); assert.ok(/共有リンクが見つかりません|ネットワークにつながりません/.test(tx), 'the message stays: ' + tx); assert.ok(await q.locator('[data-a=join-paste-go]').count() === 1, 'and the person can paste the link again');
+    assert.strictEqual(await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight <= 1; }), true, 'it fits one screen'); await c15.close(); }
+  // overnight (3): twelve members still fit beside the date in the trip header on a 320px phone (the avatars overlap more, the date stays on one line)
+  for (const n of [3, 12]) { const c16 = await b.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c16.newPage(); await q.addInitScript(([n]) => { const d = k => { const t = new Date(); t.setDate(t.getDate() + k); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }; const mem = Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: 'メンバー' + i, pos: i })); localStorage.setItem('tabiwari.noinstall', '1'); localStorage.setItem('tabiwari.hint.swipe', '1'); localStorage.setItem('tabiwari.v1', JSON.stringify({ trips: [{ id: 't1', name: 'みんなで長い名前の旅行です', start: d(-5), end: d(-1), budget: 100000, members: mem, paid: {}, savings: {}, expenses: [] }] })); }, [n]);
+    await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip'); await q.waitForTimeout(1300); if (await q.$('.sheet')) await q.click('.sheet [data-a=close-sheet]', { timeout: 2000 }).catch(() => {}); await q.waitForTimeout(300); await q.click('.trip'); await q.waitForSelector('.nav');
+    const m = await q.evaluate(() => { const sub = document.querySelector('.subrow'), sp = sub.querySelector('span').getBoundingClientRect(), av = sub.querySelector('.avs').getBoundingClientRect(); return { oneLine: sp.height < 24, apart: av.left >= sp.right, inside: av.right <= innerWidth - 15 }; });
+    assert.deepStrictEqual(m, { oneLine: true, apart: true, inside: true }, n + ' members at 320px: ' + JSON.stringify(m)); await c16.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);

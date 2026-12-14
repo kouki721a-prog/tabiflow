@@ -104,7 +104,7 @@ try {
   { const f = await fits(A.p); assert.ok(f.ok, 'settings with 3 members fits one screen: ' + JSON.stringify(f)); } await A.p.click('[data-a=close-sheet]');
 
   // ---------- a wrong link
-  const D = await person(); await D.p.goto(base + '/#t=' + 'Z'.repeat(40)); await see(D.p, '共有リンクが見つかりません');
+  const D = await person(); await D.p.goto(base + '/#t=' + 'Z'.repeat(40)); await see(D.p, '共有リンクが見つかりません'); await D.p.waitForTimeout(2500); assert.ok((await D.p.innerText('.sheet')).includes('共有リンクが見つかりません'), 'the message stays on a sheet (it is not a vanishing toast)'); assert.strictEqual(await D.p.locator('[data-a=join-paste-go]').count(), 1);
 
   // ---------- C stops sharing on their device: their later edits stay local
   await C.p.click('[data-a=settings]'); await C.p.click('[data-a=share-more]'); await C.p.click('[data-a=share-stop]'); await C.p.click('[data-a=share-stop-go]'); await see(C.p, 'この端末の共有をやめました');
