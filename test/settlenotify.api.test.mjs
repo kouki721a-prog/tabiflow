@@ -120,7 +120,7 @@ try {
   // a failing push service never breaks the write, and ending the share forgets the links
   status = 500; assert.strictEqual((await ops(T, [{ kind: 'insert', table: 'paid', rows: [{ key: '3:m-kenta-m-aoi-5' }] }])).status, 200); await wait(600); status = 201; inbox.splice(0);
   assert.strictEqual((await fetch(B + '/api/trip', { method: 'DELETE', headers: { Authorization: 'Bearer ' + T } })).status, 200);
-  assert.strictEqual((await fetch(B + '/api/reach', { headers: { Authorization: 'Bearer ' + T } })).status, 404);
+  assert.strictEqual((await fetch(B + '/api/reach', { headers: { Authorization: 'Bearer ' + T } })).status, 410);   // a deleted trip answers 410 (the 7-day trash, PR #207), no longer 404
 
   console.log('settle notify api tests passed');
 } catch (e) { srv.stop(); line.stop(); pushSrv.close(); throw e; }
