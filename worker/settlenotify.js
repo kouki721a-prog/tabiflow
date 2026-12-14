@@ -10,7 +10,7 @@ const lineApi = env => env.LINE_API_BASE || 'https://api.line.me';   // outgoing
 const yen = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '円';
 export const messages = {
   settle: (trip, to, amount) => ({ title: '精算のお知らせ', body: trip + 'の精算が確定しました。' + to + 'さんに ' + yen(amount) + ' を送ってください。' }),
-  received: (to, amount) => ({ title: '精算のお知らせ', body: to + 'さんが ' + yen(amount) + ' の受け取りを確認しました。' }),
+  received: (to, amount) => ({ title: '精算のお知らせ', body: to + 'さんが ' + yen(amount) + ' の受け取りを確認しました。\nまた行くときは、同じメンバーで、すぐ旅行をつくれます。' }),   // the last notice of a settlement: a way to the next trip, in the same notification (no extra send)
   paid: (from, amount) => ({ title: '支払いのお知らせ', body: from + 'さんが ' + yen(amount) + ' を支払いました。' }),
   advance: (trip, payer, amount, share) => ({ title: '立て替えのお知らせ', body: trip + '：' + payer + 'さんが ' + yen(amount) + ' を立て替えました。あなたの分は ' + yen(share) + ' です。' }),
   again: (trip, to, amount) => ({ title: '精算のお知らせ', body: trip + 'の精算の、' + to + 'さんへの ' + yen(amount) + ' は、お済みですか。' })
