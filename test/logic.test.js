@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation};')();
+const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -109,6 +109,14 @@ assert.strictEqual(L.sanitizeTrip(null, 'x'), null); assert.strictEqual(L.saniti
   assert.strictEqual(N(1000, 0), null, 'no budget'); assert.deepStrictEqual(N(-500, 80000), { pct: 25, miss: 20000 }, 'a negative total counts as zero');
   assert.deepStrictEqual(N(300000000, 999999999), { pct: 50, miss: 200000000 }, 'a huge budget: 50% of 999,999,999 is 499,999,999.5, so 500,000,000 lights it');
   for (let i = 0; i < 2000; i++){ const b = 1 + Math.floor(Math.random() * 1e6), h = Math.floor(Math.random() * b * 1.1), r = N(h, b); if (!r){ assert.ok(L.pctFloor(h, b) >= 100); continue; } assert.ok(r.miss >= 1, 'always something to go'); assert.ok(L.pctFloor(h + r.miss, b) >= r.pct && L.pctFloor(h + r.miss - 1, b) < r.pct, 'the least amount that lights the station'); }
+}
+{ // 済み marked at another amount: the old amount, read from the stored keys
+  const P = L.paidBefore, tr = (from, to, amount) => ({ from, to, amount });
+  assert.strictEqual(P({ 'a-b-3000': true }, 1, tr('a', 'b', 3500)), 3000); assert.strictEqual(P({ 'a-b-3000': true }, 1, tr('a', 'b', 3000)), 0, 'the same amount: nothing to say');
+  assert.strictEqual(P({ '2:a-b-3000': true }, 2, tr('a', 'b', 3500)), 3000, 'round 2 keys'); assert.strictEqual(P({ '2:a-b-3000': true }, 1, tr('a', 'b', 3500)), 0, 'another round');
+  assert.strictEqual(P({ 'a-b-3000': false }, 1, tr('a', 'b', 3500)), 0, 'unchecked'); assert.strictEqual(P({ 'a-c-3000': true, 'x-a-b-3000': true }, 1, tr('a', 'b', 3500)), 0, 'other people');
+  assert.strictEqual(P({ 'a-b-2000': true, 'a-b-3000': true }, 1, tr('a', 'b', 3500)), 3000, 'the largest'); assert.strictEqual(P(null, 1, tr('a', 'b', 1)), 0);
+  assert.strictEqual(P({ 'a-b-c-100': true }, 1, tr('a', 'b', 500)), 0, 'a longer id is not a prefix match');
 }
 console.log('logic tests passed');
 
