@@ -548,6 +548,13 @@ try {
       assert.strictEqual((await q.innerText('.tnx')).trim(), '次の節目 50% まで あと 14,000円'); const bx = await q.evaluate(() => { const r = document.querySelector('.tnx').getBoundingClientRect(), t = document.querySelector('.ticket.c').getBoundingClientRect(); return r.right <= t.right + 0.5 && r.left >= t.left - 0.5; }); assert.ok(bx, 'the line stays inside the card at ' + w);
       await q.evaluate(() => { state.trips[0].savings.m0 = 80000; render(); }); assert.strictEqual(await q.locator('.tnx').count(), 0, 'goal reached: no line'); await c8.close(); }
 
+    // a trip that is shared and has friends in it: the invite button stays (another friend can always be invited from the record and savings tabs), not on the settle tab, not on a finished trip
+    { const c9 = await b.newContext({ viewport: { width: 390, height: 780 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c9.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      await q.evaluate(() => { const d = todayStr(), ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })); state.trips = [{ id: 't1', name: '福岡', start: d, end: addDays(d, 2), budget: 80000, members: ms, expenses: [], adjustments: [], settlements: [], paid: {}, received: {}, savings: {}, savelog: {}, share: { token: 'tok1234567890123456789012345678', dirty: false, me: 'm0' } }]; ui.tripId = 't1'; ui.view = 'trip'; ui.tab = 'exp'; ui.sheet = null; render(); });
+      for (const tab of ['exp', 'save']) { await q.evaluate(tb => { ui.tab = tb; render(); }, tab); assert.strictEqual(await q.locator('.invbar [data-a=invite]').count(), 1, 'shared with friends: the invite button is on the ' + tab + ' tab'); assert.ok((await q.locator('.invbar [data-a=invite]').boundingBox()).height >= 43.5, '44px'); }
+      await q.evaluate(() => { ui.tab = 'settle'; render(); }); assert.strictEqual(await q.locator('[data-a=invite]').count(), 0, 'not on the settle tab');
+      await q.evaluate(() => { const t = state.trips[0]; t.start = addDays(todayStr(), -5); t.end = addDays(todayStr(), -3); ui.tab = 'exp'; render(); }); assert.strictEqual(await q.locator('[data-a=invite]').count(), 0, 'a finished trip: no invite button'); await c9.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
