@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption};')();
+const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -89,6 +89,16 @@ assert.strictEqual(L.sanitizeTrip(null, 'x'), null); assert.strictEqual(L.saniti
   assert.strictEqual(C(d({ start: '2026-12-30', end: '2027-01-02', days: 4 }), false), '福岡 2026/12/30〜2027/1/2（4日間）・3人の旅', 'across years: with years');
   assert.strictEqual(C(d({ total: 999999999, per: 333333333 }), true), '福岡 12/1〜12/3（3日間）・3人の旅\nみんなで 999,999,999円（ひとり 333,333,333円）');
   assert.ok(!/！/.test(C(d({}), true)), 'no exclamation marks');
+}
+{ // the "again" chip: the newest expense whose payer and people are still members
+  const R = L.repeatOf, ms = ['a', 'b', 'c'].map(id => ({ id, name: id })), ex = (id, date, o) => Object.assign({ id, title: 'x' + id, amount: 1000, payer: 'a', cat: 'food', date, split: ['a', 'b', 'c'] }, o);
+  assert.strictEqual(R({ members: ms, expenses: [] }), null, 'nothing recorded: no chip');
+  assert.strictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01'), ex('2', '2026-12-02', { amount: 3200, title: '夕食' }), ex('3', '2026-12-01')] }).title, '夕食', 'the latest date wins');
+  assert.strictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { title: '前' }), ex('2', '2026-12-01', { title: '後' })] }).title, '後', 'the same date: the later record');
+  assert.strictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { title: '古い' }), ex('2', '2026-12-02', { payer: 'gone' })] }).title, '古い', 'a payer who left: skip to the one before');
+  const r = R({ members: ms, expenses: [ex('1', '2026-12-01', { split: ['a', 'gone'], parts: { a: 2, gone: 2 } })] }); assert.deepStrictEqual([r.split, r.parts], [['a'], undefined], 'people who left are dropped, and so are the weights');
+  assert.deepStrictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { parts: { a: 3, b: 2, c: 2 }, fixed: { b: 100 } })] }).parts, { a: 3, b: 2, c: 2 }, 'weights are kept when the split is the same');
+  assert.strictEqual(R({ members: ms, expenses: [ex('1', '2026-12-01', { amount: 0 })] }), null);
 }
 console.log('logic tests passed');
 

@@ -431,6 +431,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .swp-del{position:absolute;right:0;top:0;bottom:0;width:84px;background:#d4372f;color:#fff;font-weight:700;font-size:calc(15px*var(--ts));display:grid;place-items:center;padding:0}
 .list>.item+.swp,.list>.swp+.item{border-top:1px solid var(--line)}
 .qchips{display:flex;gap:8px;overflow-x:auto;margin:8px 0 0;padding-bottom:2px;scrollbar-width:none;touch-action:pan-x}.qchips::-webkit-scrollbar{display:none}.chip.plain[data-a=preset]{min-height:44px;min-width:44px}
+.qrep{font-weight:700;border-color:var(--navy)!important}
 .qchip{flex:none;padding:6px 14px!important;min-height:44px;min-width:44px;font-size:calc(13px*var(--ts))}
 @media (max-height:640px){.qchips{display:none}}
 #ptr{position:fixed;left:50%;top:0;width:40px;height:40px;border-radius:50%;background:var(--sun);color:var(--sun-ink);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:5;pointer-events:none;opacity:0}
@@ -1193,6 +1194,19 @@ function recapCaption(d, withAmount){
   let line = d.name + (when ? ' ' + when : '') + (d.days > 0 ? '（' + d.days + '日間）' : '') + (crew ? '・' + crew : '');
   if (withAmount && d.total > 0) line += '\n' + (n >= 2 ? 'みんなで ' + yen2(d.total) + '（ひとり ' + yen2(d.per) + '）' : '合計 ' + yen2(d.total));
   return line;
+}
+/* The expense the "again" chip repeats: the newest one (latest date, then the later record) whose payer and people are still members. The people who left are dropped from the split; parts / fixed amounts are kept only when the split is untouched. null when there is nothing to repeat. */
+function repeatOf(t){
+  const ids = (t.members || []).map(function(m){ return m.id; }); let best = null;
+  (t.expenses || []).forEach(function(e){
+    if (!(e.amount > 0) || ids.indexOf(e.payer) < 0) return;
+    const sp = (e.split || []).filter(function(id){ return ids.indexOf(id) >= 0; }); if (!sp.length) return;
+    if (!best || String(e.date || '') >= String(best.src.date || '')) best = { src: e, split: sp };
+  });
+  if (!best) return null;
+  const e = best.src, r = { title: e.title || '', amount: e.amount, payer: e.payer, cat: e.cat, split: best.split };
+  if (best.split.length === (e.split || []).length){ if (e.parts) r.parts = Object.assign({}, e.parts); if (e.fixed) r.fixed = Object.assign({}, e.fixed); }
+  return r;
 }
 /* ===== LOGIC_END ===== */
 
@@ -2203,7 +2217,8 @@ function quickChips(t){
   t.expenses.forEach((e, i) => { const k = (e.title || '').trim(); if (k && k.length <= 12){ n[k] = (n[k] || 0) + 1; last[k] = i; } });
   const mine = Object.keys(n).sort((a, b) => n[b] - n[a] || last[b] - last[a]).slice(0, 8);
   const all = mine.concat(USUAL.filter(u => mine.indexOf(u) < 0)).slice(0, 8);
-  return '<div class="qchips" role="group" aria-label="よく使う内容">' + all.map(k => '<button type="button" class="chip plain qchip" data-a="quick-chip" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>';
+  const rp = repeatOf(t), rl = rp ? (function(){ const w = Array.from(rp.title || (CAT[rp.cat] || CAT.other)[2]); return (w.length > 8 ? w.slice(0, 8).join('') + '…' : w.join('')) + ' ' + yen(rp.amount); })() : '';
+  return '<div class="qchips" role="group" aria-label="よく使う内容">' + (rp ? '<button type="button" class="chip qchip qrep" data-a="repeat-exp" aria-label="同じ内容で記録：' + esc(rl) + '">↻ ' + esc(rl) + '</button>' : '') + all.map(k => '<button type="button" class="chip plain qchip" data-a="quick-chip" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>';
 }
 /* ---- お問い合わせ (v147) ---- */
 const CT_KINDS = [['howto', '使い方'], ['bug', '不具合'], ['idea', 'ご要望'], ['other', 'その他']], CT_MAX = 1000, CT_RMAX = 500, CT_MAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
@@ -3785,6 +3800,15 @@ document.addEventListener('click', e => {
   else if (a === 'usage-toggle'){ const open = ui.usageOpen || !!ui.catF; if (open){ ui.usageOpen = false; ui.catF = null; } else ui.usageOpen = true; render(); return; }
   else if (a === 'hint-swipe-no'){ lsSet(HINT_SWIPE, '1'); render(); return; }
   else if (a === 'copy-note'){ const m = t.members.find(x => x.id === id), v = m && m.note; if (!v) return; try { navigator.clipboard.writeText(v).then(() => flash('コピーしました'), () => flash(v)); } catch(err){ flash(v); } return; }
+  else if (a === 'repeat-exp'){   // one tap: the newest expense again, dated today (inside the trip's days), the same payer / people; 元に戻す for 7 s
+    const rp = repeatOf(t); if (!rp) return;
+    const today = todayStr(); let date = today; if (date < t.start) date = t.start; if (date > t.end) date = t.end;
+    const rec = { id: uid(), title: rp.title, amount: rp.amount, payer: rp.payer, cat: rp.cat, date: date, split: rp.split }; if (rp.parts) rec.parts = rp.parts; if (rp.fixed) rec.fixed = rp.fixed;
+    const tid = t.id, before = catSums(t), fl0 = flyFrom('q-quick'); stampNew(t, rec); t.expenses.push(rec); ui.fresh = { [rec.id]: 1 }; ui.quickErr = ''; save(); render(); recFly((rec.title || (CAT[rec.cat] || CAT.other)[2]) + ' −' + yen(rec.amount), fl0); ui.lastRecordAt = Date.now(); setTimeout(() => maruAfterRecord(t), 1100);
+    const cn = capNotice(t, before);
+    flash((rec.title || (CAT[rec.cat] || CAT.other)[2]) + ' ' + yen(rec.amount) + 'を記録しました' + (cn ? '。' + cn : ''), () => { const tt = state.trips.find(x => x.id === tid); if (!tt) return; tt.expenses = tt.expenses.filter(q => q.id !== rec.id); save(); render(); });
+    return;
+  }
   else if (a === 'quick-chip'){   // the content goes into the box; the number keyboard opens for the amount (a tap on a chip is the one time the box takes focus by itself)
     const inp = document.getElementById('q-quick'), v = el.getAttribute('data-v'); if (!inp) return;
     const cur = (inp.value || '').trim(), amountOnly = /^[0-9０-９,，]+\s*円?$/.test(cur);
