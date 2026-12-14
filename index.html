@@ -2933,7 +2933,7 @@ function viewSheet(){
       (CFG.legalReady ? '<a class="item slim acc" href="terms.html">' + ico('doc') + '<div class="grow"><div class="t">利用規約</div></div>' + chev + '</a><a class="item slim acc" href="privacy.html">' + ico('shield') + '<div class="grow"><div class="t">プライバシーポリシー</div></div>' + chev + '</a>' : '') +
       '<button class="item slim acc" data-a="contact-open">' + ico('mail') + '<div class="grow"><div class="t">ご意見・お問い合わせ</div><div class="sub sm">使い方・不具合・ご要望</div></div>' + chev + '</button>' +
         (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧</div><div class="sub sm">運営者だけに表示されます</div></div>' + chev + '</button>' : '') +
-      '<div class="item slim acc"><span class="ico" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><div class="grow"><div class="t">Tabiflow</div><div class="sub sm">' + (s.ver ? '版 ' + esc(s.ver) : '旅行の予算管理と割り勘') + '</div></div></div></div>';
+      '<div class="item slim acc"><span class="ico" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><div class="grow"><div class="t">Tabiflow</div><div class="sub sm">' + (s.ver && lineAcct.user && lineAcct.user.admin ? '版 ' + esc(s.ver) : '旅行の予算管理と割り勘') + '</div></div></div></div>';
     foot = '';
   }
   if (s.type === 'line-account'){
