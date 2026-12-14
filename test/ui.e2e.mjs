@@ -542,6 +542,12 @@ try {
       assert.deepStrictEqual(r, [['ゴールデンコースの夕食', 3200, 'm1', 'm0,m1', true, true], ['ゴールデンコースの夕食', 3200, 'm1', 'm0,m1', true, true]], 'recorded again, as it was'); assert.ok((await q.innerText('.toast')).includes('を記録しました'), 'the notice');
       await q.click('.toast [data-a=undo]'); await q.waitForTimeout(200); assert.strictEqual(await q.evaluate(() => state.trips[0].expenses.length), 1, '元に戻す removes it'); await c7.close(); }
 
+    // the savings card: the next station and what is missing to reach it, a line under the bar (390 and 320)
+    for (const w of [390, 320]) { const c8 = await b.newContext({ viewport: { width: w, height: 720 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); const q = await c8.newPage(); await q.goto('http://localhost:8797/'); await q.waitForTimeout(400);
+      await q.evaluate(() => { const d = todayStr(), ms = ['あおい', 'けんた', 'みく'].map((n, i) => ({ id: 'm' + i, name: n })); state.trips = [{ id: 't1', name: '福岡', start: addDays(d, 40), end: addDays(d, 42), budget: 80000, members: ms, expenses: [], adjustments: [], settlements: [], paid: {}, received: {}, savings: { m0: 26000, m1: 0, m2: 0 }, savelog: {} }]; ui.tripId = 't1'; ui.view = 'trip'; ui.tab = 'save'; ui.sheet = null; render(); });
+      assert.strictEqual((await q.innerText('.tnx')).trim(), '次の節目 50% まで あと 14,000円'); const bx = await q.evaluate(() => { const r = document.querySelector('.tnx').getBoundingClientRect(), t = document.querySelector('.ticket.c').getBoundingClientRect(); return r.right <= t.right + 0.5 && r.left >= t.left - 0.5; }); assert.ok(bx, 'the line stays inside the card at ' + w);
+      await q.evaluate(() => { state.trips[0].savings.m0 = 80000; render(); }); assert.strictEqual(await q.locator('.tnx').count(), 0, 'goal reached: no line'); await c8.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
@@ -1010,7 +1016,7 @@ try {
     await f.goto('http://localhost:8797/'); await f.waitForSelector('[data-a=new]'); await f.click('[data-a=new]'); await f.fill('#d-name', '福岡'); await f.fill('#d-budget', '100000'); await f.fill('#d-me', 'あおい');
     await f.evaluate(() => { const s = addDays(todayStr(), 40); ui.draft.start = s; ui.draft.end = addDays(s, 3); render(); }); await f.click('[data-a=save-trip]'); await f.waitForSelector('.stn');
     // 99.8% is shown as 99%: the last station and "100%" wait for the goal
-    await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = t.budget - 600; render(); }); assert.ok((await f.innerText('.ticket.c')).includes('99%') && !(await f.innerText('.ticket.c')).includes('100%'), 'almost there: 99%'); assert.strictEqual(await f.locator('.stn i.on').count(), 3, 'the last station is not lit yet');
+    await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = t.budget - 600; render(); }); assert.ok((await f.innerText('.ticket.c')).includes('99%') && !(await f.innerText('.ticket.c .t-sub:not(.tnx)')).includes('100%'), 'almost there: 99%'); assert.strictEqual((await f.innerText('.tnx')).trim(), '次の節目 100% まで あと 600円', 'the last station is 600 yen away'); assert.strictEqual(await f.locator('.stn i.on').count(), 3, 'the last station is not lit yet');
     await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = 0; ui.stnLvl = {}; render(); });
     assert.strictEqual(await f.locator('.stn i').count(), 4); assert.strictEqual(await f.locator('.stn i.on').count(), 0, 'nothing saved: no station is lit');
     { const xs = await f.$$eval('.stn i', es => es.map(e => Math.round(e.getBoundingClientRect().left))), bar = await f.$eval('.stn', e => e.getBoundingClientRect()); assert.ok(xs.every((x, i) => i === 0 || x > xs[i - 1] + 20) && xs[0] > bar.left + 10 && xs[3] > bar.left + bar.width - 20, 'the four stations are spread along the bar: ' + xs); }

@@ -431,6 +431,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .swp-del{position:absolute;right:0;top:0;bottom:0;width:84px;background:#d4372f;color:#fff;font-weight:700;font-size:calc(15px*var(--ts));display:grid;place-items:center;padding:0}
 .list>.item+.swp,.list>.swp+.item{border-top:1px solid var(--line)}
 .qchips{display:flex;gap:8px;overflow-x:auto;margin:8px 0 0;padding-bottom:2px;scrollbar-width:none;touch-action:pan-x}.qchips::-webkit-scrollbar{display:none}.chip.plain[data-a=preset]{min-height:44px;min-width:44px}
+.tnx{text-align:right;margin-top:2px}
 .qrep{font-weight:700;border-color:var(--navy)!important}
 .qchip{flex:none;padding:6px 14px!important;min-height:44px;min-width:44px;font-size:calc(13px*var(--ts))}
 @media (max-height:640px){.qchips{display:none}}
@@ -1207,6 +1208,16 @@ function repeatOf(t){
   const e = best.src, r = { title: e.title || '', amount: e.amount, payer: e.payer, cat: e.cat, split: best.split };
   if (best.split.length === (e.split || []).length){ if (e.parts) r.parts = Object.assign({}, e.parts); if (e.fixed) r.fixed = Object.assign({}, e.fixed); }
   return r;
+}
+/* The next station of the savings bar (25 / 50 / 75 / 100 %) and what is still missing to reach it: the least amount whose pctFloor is the station (so "reached" means the same as the lit station). null when the goal is reached or there is no budget. */
+function nextStation(saved, budget){
+  if (!(budget > 0)) return null;
+  const have = saved > 0 ? saved : 0, marks = [25, 50, 75, 100];
+  for (let i = 0; i < marks.length; i++){
+    const need = Math.ceil(marks[i] * budget / 100);
+    if (pctFloor(have, budget) < marks[i]) return { pct: marks[i], miss: need - have };
+  }
+  return null;
 }
 /* ===== LOGIC_END ===== */
 
@@ -2002,7 +2013,7 @@ function viewTrip(){
   else if (ui.tab === 'save'){   // savings tab: the card shows the savings themselves (the budget is not what matters before the trip)
     const ssum = t.members.reduce((a, m) => a + (t.savings[m.id] || 0), 0), spct = pctFloor(ssum, t.budget);
     const saveMiss = t.budget - savedOf(t);
-    h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + crewWord(t) + 'の積立</span><div class="t-amount">' + yen(ssum) + '</div></div><div class="t-bar"><i style="width:' + spct + '%"></i></div>' + stnHtml(spct) + '<div class="t-sub">' + ['予算 ' + yen(t.budget) + ' の ' + spct + '%'].concat(st[0] === '準備中' ? ['出発まで あと' + dayDiff(today, t.start) + '日'] : [], [saveMiss <= 0 ? '目標に届きました' : 'あと ' + yen(saveMiss)]).map(x => '<span class="nb">' + x + '</span>').join('・') + '</div>' + '</div>';
+    h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + crewWord(t) + 'の積立</span><div class="t-amount">' + yen(ssum) + '</div></div><div class="t-bar"><i style="width:' + spct + '%"></i></div>' + stnHtml(spct) + (nx => nx ? '<div class="t-sub tnx"><span class="nb">次の節目 ' + nx.pct + '% まで あと ' + yen(nx.miss) + '</span></div>' : '')(nextStation(ssum, t.budget)) + '<div class="t-sub">' + ['予算 ' + yen(t.budget) + ' の ' + spct + '%'].concat(st[0] === '準備中' ? ['出発まで あと' + dayDiff(today, t.start) + '日'] : [], [saveMiss <= 0 ? '目標に届きました' : 'あと ' + yen(saveMiss)]).map(x => '<span class="nb">' + x + '</span>').join('・') + '</div>' + '</div>';
   } else   // settlement tab: one thin line
     h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + lab + '</span>' + amt + '</div>' + bar + '</div>';
   h += '<i class="sp"></i><div class="scroll">' + tabHtml(t, ui.tab) + '</div>';
