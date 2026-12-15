@@ -594,3 +594,8 @@ console.log('streak and mission tests passed');
   assert.deepStrictEqual(G([full], '2026-12-20'), G(JSON.parse(JSON.stringify([full])), '2026-12-20'), 'same input, same output');
 }
 console.log('mascot growth tests passed');
+
+// a minus sign is not an amount: "夕食 -300" is refused (it used to become 「夕食 -」 300円); a dash between the words ("夕食-3000", "夕食 - 3000") is still read
+{ const q = L.parseQuick;
+  assert.strictEqual(q('夕食 -300'), null); assert.strictEqual(q('-300'), null); assert.strictEqual(q('夕食 －300'), null); assert.strictEqual(q('夕食 −300'), null);
+  assert.strictEqual(q('夕食-3000').amount, 3000); assert.strictEqual(q('夕食 - 3000').amount, 3000); assert.strictEqual(q('夕食 3000').amount, 3000); assert.strictEqual(q('夕食 3-4人 3000').amount, 3000); }

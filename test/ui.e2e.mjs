@@ -622,6 +622,13 @@ try {
     await q.click('[data-a=add-exp]'); await q.fill('#f-amount', '800'); await q.fill('#f-title', '昼食'); await q.click('[data-a=save-exp]'); await q.waitForSelector('.toast');
     assert.ok((await q.innerText('.toast')).includes('記録しました'), 'the notice is back once the save works'); assert.strictEqual(await q.locator('.savewarn').count(), 0, 'and the warning is gone'); await c17.close(); }
 
+  // a trip with 12 members: a 13th person who types a new name (or a name that is taken) is told so, and the list of members to pick from is brought into view (375x667)
+  for (const nm of ['ゆうと', 'メンバー3']) { const c18 = await b.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c18.newPage(); await q.goto('http://localhost:8797/'); await q.waitForSelector('[data-a=new]');
+    await q.evaluate(() => { const ms = Array.from({ length: 12 }, (_, i) => ({ id: 'm' + i, name: 'メンバー' + i, pos: i })); ui.view = 'home'; ui.sheet = { type: 'join-share', token: 'x'.repeat(32), rev: 1, trip: { id: 'tj', name: '十二人旅', start: '2027-03-02', end: '2027-03-05', members: ms, expenses: [{}], adjustments: [], settlements: [] }, pick: null, name: '', err: '' }; render(); });
+    await q.fill('#j-name', nm); await q.click('[data-a=join-share-go]'); await q.waitForSelector('.sheet .chips'); await q.waitForTimeout(300);
+    const v = await q.evaluate(() => { const b = document.querySelector('.sheet-body').getBoundingClientRect(), c = document.querySelector('.sheet .chips').getBoundingClientRect(); return { listShown: c.bottom <= b.bottom + 1 && c.top < b.bottom, err: document.querySelector('.sheet .ferr, .sheet .err') ? document.querySelector('.sheet .ferr, .sheet .err').innerText : '' }; });
+    assert.ok(v.listShown, nm + ': the list of members is in view: ' + JSON.stringify(v)); assert.ok(/12人まで|同じ名前/.test(v.err), nm + ': the reason is shown: ' + v.err); await c18.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
