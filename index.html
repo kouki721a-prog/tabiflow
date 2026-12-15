@@ -128,7 +128,7 @@ html,body{overscroll-behavior-x:none}
 .avs{display:flex}
 .avs .av{border:2px solid var(--card);margin-left:-8px}
 .avs .av:first-child{margin-left:0}
-.avs.many .av{margin-left:-15px}.avs.many .av:first-child{margin-left:0}.subrow>span:first-child{white-space:nowrap}
+.avs.many .av{margin-left:-15px}.avs.most .av{margin-left:-19px}.avs.many .av:first-child{margin-left:0}.subrow>span:first-child{white-space:nowrap}
 .pill.wait{background:none;border:1.5px dashed var(--sub);color:var(--sub);padding:1px 9px}
 
 /* home */
@@ -1772,7 +1772,8 @@ function ghost(node, kind){   // a still copy of what has just gone, animated ou
   const sh = g.querySelector('.sheet'); if (sh && sh.style.transform) g.classList.add('dragged');   // dragged away by hand: it is already gone
   g.dataset.t = Date.now(); document.body.appendChild(g); setTimeout(() => g.remove(), 320);
 }
-function flash(msg, undo){ readSheet(); const n = ++toastN; ui.toast = msg; ui.undo = undo || null; ui.toastNew = true; render(); setTimeout(() => { if (n === toastN){ ui.toast = null; ui.undo = null; readSheet(); render(); } }, undo ? 7000 : 1700); }   // readSheet: what is typed in an open sheet must survive the notice going away
+const SAVE_CLAIMS = /^(記録|保存|直し|参加)しました$/;   // notices that say "it is saved": while this device refuses the save, they would contradict the red warning, so only the warning is shown
+function flash(msg, undo){ if (saveFailed && SAVE_CLAIMS.test(msg)){ render(); return; } readSheet(); const n = ++toastN; ui.toast = msg; ui.undo = undo || null; ui.toastNew = true; render(); setTimeout(() => { if (n === toastN){ ui.toast = null; ui.undo = null; readSheet(); render(); } }, undo ? 7000 : 1700); }   // readSheet: what is typed in an open sheet must survive the notice going away
 
 /* the first screen (no trips yet): one screen, no scrolling. Order: intro, the main button, join by link, the 3 steps, LINE login (small), legal links at the very bottom */
 const OA_URL = 'https://line.me/R/ti/p/%40896znnha';   // official account 「Tabiflow」 (@896znnha)
@@ -2044,8 +2045,8 @@ function capNotice(t, before){   // "食事が、上限を 2,000円 超えまし
   const caps = t.caps || {}, now = catSums(t), hit = CATS.filter(c => caps[c[0]] && now[c[0]] > caps[c[0]] && (before[c[0]] || 0) <= caps[c[0]])[0];
   return hit ? hit[2] + 'が、上限を ' + yen(now[hit[0]] - caps[hit[0]]) + ' 超えました。' : '';
 }
-function memRow(t){   // the members (v217: the mascot and the invite button left the top edge: the mascot is in the route row, the invite is a chip above the tabs). With more than 7 the avatars overlap more, so 12 still fit beside the date on a narrow phone
-  return '<div class="mem-row"><div class="avs' + (t.members.length > 7 ? ' many' : '') + '">' + t.members.map(m => av(t, m.id)).join('') + '<span class="sr">メンバー：' + esc(t.members.map(m => m.name).join('、')) + '</span></div></div>';
+function memRow(t){   // the members (v217: the mascot and the invite button left the top edge: the mascot is in the route row, the invite is a chip above the tabs). With more than 7 (and more than 10) the avatars overlap more, so 12 still fit beside the date on a narrow phone
+  return '<div class="mem-row"><div class="avs' + (t.members.length > 7 ? ' many' : '') + (t.members.length > 10 ? ' most' : '') + '">' + t.members.map(m => av(t, m.id)).join('') + '<span class="sr">メンバー：' + esc(t.members.map(m => m.name).join('、')) + '</span></div></div>';
 }
 const maruBtn = () => '<button class="maru-btn" data-a="maru-open" aria-label="たびまるに聞く">' + tabimaru(17) + '</button>';
 const showInviteChip = t => status(t)[0] !== '終了' && (ui.tab === 'exp' || ui.tab === 'save');   // v217: it stays after somebody has joined (another friend can always be invited from here)
