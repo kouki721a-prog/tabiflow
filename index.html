@@ -951,6 +951,7 @@ function parseQuick(text, names){
   if (!pool.length) return null;
   var pick = pool.reduce(function(a, c){ return c.val > a.val ? c : a; });
   if (!(pick.val >= 1 && pick.val <= 1e9)) return null;
+  if (/[-－−]/.test(s.charAt(pick.start - 1)) && (pick.start < 2 || /\s/.test(s.charAt(pick.start - 2)))) return null;   // "夕食 -300": a minus sign is not an amount ("夕食-3000", a dash between the words, still is)
   var rest = s.slice(0, pick.start) + ' ' + s.slice(pick.end), offset = /一昨日|おととい/.test(rest) ? -2 : /昨日|きのう/.test(rest) ? -1 : 0;
   var title = rest.replace(/一昨日|おととい|昨日|きのう|今日|きょう/g, ' ').replace(/(だった|でした|です|だよ|だね|かかった|払った|使った|買った)+[。.!！]*\s*$/, ' ').replace(/\s+/g, ' ').replace(/^[\s、,。・]+|[\s、,。・をはがでに]+$/g, '');
   var cat = 'other'; for (var i = 0; i < QUICK_CATS.length && cat === 'other'; i++) for (var j = 0; j < QUICK_CATS[i][1].length; j++) if (rest.indexOf(QUICK_CATS[i][1][j]) >= 0){ cat = QUICK_CATS[i][0]; break; }
@@ -1463,6 +1464,7 @@ async function startShare(t){
   lsSet(GONE_KEY, JSON.stringify(readGone().concat(oldId)));   // the trip has a new id now: tell the backup to drop the copy it holds under the old one (it used to stay, as a duplicate)
   persist(); if (lineAcct.user) bkSoon(); linkMe(t); render(); flash('共有を始めました');
 }
+function showJoinList(){ setTimeout(() => { const c = document.querySelector('.sheet .chips'); if (c) c.scrollIntoView({ block: 'nearest', behavior: calm() ? 'smooth' : 'auto' }); }, 0); }   // the error is in the footer, the member list further down: bring the list into view (no focus, no keyboard)
 async function beginJoin(token){
   const id = await Share.sha256hex(token), have = state.trips.filter(x => x.id === id)[0];
   if (have){ ui.sheet = null; ui.view = 'trip'; ui.tripId = id; ui.tab = phaseTab(state.trips.find(x => x.id === id)); ui.resetScroll = true; render(); flash('この旅行には、すでに参加しています'); return null; }
@@ -3664,8 +3666,8 @@ document.addEventListener('click', e => {
   else if (a === 'join-share-go'){
     readSheet(); const jt = s.trip, nm = (s.name || '').trim();
     if (!s.pick && !nm){ s.err = '名前を入力するか、すでに参加している自分を選んでください。'; s.showPick = true; }
-    else if (!s.pick && jt.members.some(m => m.name === nm)){ s.err = '同じ名前のメンバーがいます。リストから選んでください。'; s.showPick = true; }
-    else if (!s.pick && jt.members.length >= 12){ s.err = 'メンバーは12人までです。リストから選んでください。'; s.showPick = true; }
+    else if (!s.pick && jt.members.some(m => m.name === nm)){ s.err = '同じ名前のメンバーがいます。リストから選んでください。'; s.showPick = true; showJoinList(); }
+    else if (!s.pick && jt.members.length >= 12){ s.err = 'メンバーは12人までです。リストから選んでください。'; s.showPick = true; showJoinList(); }
     else {
       let me = s.pick;
       jt.share = { token: s.token, me: null, rev: s.rev, snap: Sync.flatten([jt]), dirty: false };   // what the server has right now
