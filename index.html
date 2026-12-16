@@ -2875,6 +2875,7 @@ function viewSheet(){
     body = '<div class="panel" style="margin-top:12px"><b>いまの未精算の支出 ' + open.expenses.length + '件（合計 ' + yen(open.total) + '）が、第' + n + '回にまとまります。</b>' +
       (open.adjustments.length ? '<div class="sub" style="margin-top:4px">過去の精算の変更による差額 ' + open.adjustments.length + '件も含みます。</div>' : '') +
       '<div class="sub" style="margin-top:6px">確定したあとに追加した支出は、第' + (n + 1) + '回の精算になります。確定した回の支出を変えたときの差額も、次の回に入ります。</div>' +
+      (n === 1 && open.expenses.length && !open.expenses.some(e => e.cat === 'transport' || e.cat === 'stay') ? '<div class="sub" style="margin-top:6px">交通・宿泊の記録が0件です。合っていますか？</div>' : '') +
       (left ? '<div class="sub" style="margin-top:6px;color:var(--bad)">支払い済みのチェックが付いていない送金が、' + left + '件あります。</div>' : '') + '</div>';
     foot = err + '<button class="btn" data-a="settle-go">第' + n + '回の精算を確定する</button><button class="link" data-a="close-sheet">やめる</button>';
   } else if (s.type === 'settle-detail'){
