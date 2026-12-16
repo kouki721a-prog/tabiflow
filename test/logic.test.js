@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
+const L = new Function(m[1] + '; return {settleText, crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -599,3 +599,9 @@ console.log('mascot growth tests passed');
 { const q = L.parseQuick;
   assert.strictEqual(q('夕食 -300'), null); assert.strictEqual(q('-300'), null); assert.strictEqual(q('夕食 －300'), null); assert.strictEqual(q('夕食 −300'), null);
   assert.strictEqual(q('夕食-3000').amount, 3000); assert.strictEqual(q('夕食 - 3000').amount, 3000); assert.strictEqual(q('夕食 3000').amount, 3000); assert.strictEqual(q('夕食 3-4人 3000').amount, 3000); }
+
+// the settlement words for the group chat
+assert.strictEqual(L.settleText('福岡', 1, [{ from: 'けんた', to: 'あおい', amount: 2000 }, { from: 'みく', to: 'あおい', amount: 12345 }], [{ name: 'あおい', note: 'PayPay 090-0000-0000' }, null]),
+  '【福岡】第1回の精算です。送金は、次のとおりです。\nけんたさん → あおいさん　2,000円\nみくさん → あおいさん　12,345円\n\n受け取り方\nあおいさん：PayPay 090-0000-0000');
+assert.strictEqual(L.settleText('箱根', 2, [{ from: 'a', to: 'b', amount: 1 }], []), '【箱根】第2回の精算です。送金は、次のとおりです。\naさん → bさん　1円');
+assert.ok(!/[！]/.test(L.settleText('箱根', 1, [], [])));
