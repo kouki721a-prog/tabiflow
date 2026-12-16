@@ -418,10 +418,10 @@ try {
     await q.fill('#adm-token', 'good-passphrase'); await q.click('[data-a=adm-claim]'); await q.waitForSelector('.ct-done'); assert.ok((await sheetText(q)).includes('運営者として登録しました')); await q.context().close();
     q = await open({ hash: '#admin' }); await q.waitForSelector('.sheet'); assert.ok((await sheetText(q)).includes('LINEでログインしてから'), 'signed out: asked to sign in first'); await q.context().close();
   }
-  { // the first page with the "add to the home screen" banner above it: it scrolls, nothing runs sideways, the banner and both buttons are there, and 旅行をつくる is on the FIRST screen (no scrolling needed), on every phone size
+  { // the first page (no install banner any more: it asks for nothing before the first trip): it scrolls, nothing runs sideways, both buttons are there, and 旅行をつくる is on the FIRST screen (no scrolling needed), on every phone size
     for (const [w, h] of [[390, 844], [390, 664], [375, 667], [320, 568]]){
       const c = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', viewport: { width: w, height: h } }), q = await c.newPage(); await q.goto('http://localhost:8797/'); await q.waitForSelector('.home0');
-      const r = await q.evaluate(() => { const e = document.querySelector('.home0'); return { side: e.scrollWidth <= e.clientWidth + 1, banner: !!document.querySelector('.install'), btns: !!document.querySelector('[data-a=new]') && !!document.querySelector('.home0 [data-a=join-paste]'), cta: document.querySelector('[data-a=new]').getBoundingClientRect().bottom <= innerHeight, tags: (t => t.scrollWidth <= t.clientWidth)(document.querySelector('.home0-tags')) }; });
+      const r = await q.evaluate(() => { const e = document.querySelector('.home0'); return { side: e.scrollWidth <= e.clientWidth + 1, banner: !document.querySelector('.install'), btns: !!document.querySelector('[data-a=new]') && !!document.querySelector('.home0 [data-a=join-paste]'), cta: document.querySelector('[data-a=new]').getBoundingClientRect().bottom <= innerHeight, tags: (t => t.scrollWidth <= t.clientWidth)(document.querySelector('.home0-tags')) }; });
       assert.ok(r.side && r.banner && r.btns && r.tags && r.cta, 'the first page at ' + w + 'x' + h + ': ' + JSON.stringify(r)); await c.close();
     } }
   { const q = await (await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', viewport: { width: 390, height: 780 } })).newPage();
@@ -455,14 +455,31 @@ try {
       if (init) await init(q);
       return q; };
     const benefit = '追加すると、すぐ開けて、前日のお知らせも届きます。';   // the first page says it after 「まずは、ホーム画面に追加してください。」, the banner after 「ホーム画面に」
-    let q = await open('ios'); await see(q, benefit); await see(q, '「Webアプリとして開く」はオンのまま'); await see(q, '「ホーム画面に追加」'); assert.strictEqual(await q.locator('[data-a=install]').count(), 0); { const xb = await q.locator('[data-a=dismiss-install]').boundingBox(); assert.ok(xb.width >= 43.5 && xb.height >= 43.5, 'the close button of the install guidance is 44px: ' + JSON.stringify(xb)); }
-    q = await open('desktop'); await see(q, benefit); await see(q, 'アプリをインストール'); assert.strictEqual(await q.locator('[data-a=install]').count(), 0, 'unsupported browser: steps, no button');
-    q = await open('android', { init: q2 => q2.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; window.dispatchEvent(e); }) });
-    await see(q, benefit); await q.click('[data-a=install]'); assert.strictEqual(await q.evaluate(() => window.__prompted), true, 'the button opens the install prompt');
+    // the first page (no trip yet) asks for nothing in a real browser: no install banner; the one line at the bottom stays
+    let q = await open('ios'); assert.strictEqual(await q.locator('.install').count(), 0, 'first page: no install banner'); await see(q, '無料。ホーム画面に追加すると、すぐ開けます。');
+    q = await open('desktop'); assert.strictEqual(await q.locator('.install').count(), 0, 'first page, desktop: no install banner');
+    q = await open('android', { init: q2 => q2.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; window.dispatchEvent(e); }) }); await q.waitForTimeout(300); assert.strictEqual(await q.locator('.install').count(), 0, 'first page, Android: no install banner');
+    // the note after the first record: once, on a trip that lives only on this device
+    { const withTrip = async (ua, { share = false, login = false, standalone = false, expenses = 1, init } = {}) => {
+        const c = await b.newContext({ userAgent: UA[ua], viewport: { width: 390, height: 780 }, serviceWorkers: 'block' }), p = await c.newPage();
+        await p.route('**/api/me', r => r.fulfill({ json: login ? { login: true, user: { name: 'あおい' }, push: null } : { login: false, user: null, push: null } })); await p.route('**/api/backup', r => r.fulfill({ json: { items: [] } }));
+        await p.addInitScript(([share, standalone, expenses]) => { if (standalone) Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); const d = new Date(), ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); localStorage.setItem('tabiwari.v1', JSON.stringify({ trips: [{ id: 't1', name: '箱根', start: ds, end: ds, budget: 50000, members: [{ id: 'a', name: 'あおい', pos: 0 }, { id: 'b', name: 'けんた', pos: 1 }], paid: {}, savings: {}, ...(share ? { share: { token: 'tok123456789', me: 'a', dirty: false } } : {}), expenses: Array.from({ length: expenses }, (_, i) => ({ id: 'e' + i, title: '夕食', amount: 1000, payer: 'a', cat: 'food', date: ds, split: ['a', 'b'] })) }] })); }, [share, standalone, expenses]);
+        await p.goto('http://localhost:8797/'); await p.waitForSelector('.trip'); if (init) await init(p); await p.click('.trip'); await p.waitForSelector('[data-a=add-exp]'); await p.waitForTimeout(300); return p; };
+      let w = await withTrip('ios'); await see(w, '記録できました。いまは、この端末にだけ入っています。'); await see(w, 'ホーム画面に追加すると、消えにくくなります。'); await see(w, '「ホーム画面に追加」'); assert.strictEqual(await w.locator('[data-a=install]').count(), 0); { const xb = await w.locator('[data-a=dismiss-install]').boundingBox(); assert.ok(xb.width >= 43.5 && xb.height >= 43.5, 'the close button is 44px: ' + JSON.stringify(xb)); }
+      assert.strictEqual(await w.locator('.coach').count(), 0, 'one explanation at a time: the first-steps card waits');
+      await w.click('[data-a=dismiss-install]'); await w.waitForTimeout(300); assert.strictEqual(await w.locator('.install.save').count(), 0, 'closed: gone (for a week)');
+      w = await withTrip('desktop'); await see(w, 'ブラウザのメニューから「ホーム画面に追加」を選びます。');
+      w = await withTrip('android', { init: q2 => q2.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; window.dispatchEvent(e); }) }); await w.click('.install.save [data-a=install]'); assert.strictEqual(await w.evaluate(() => window.__prompted), true, 'the button opens the install prompt');
+      w = await withTrip('ios', { expenses: 0 }); assert.strictEqual(await w.locator('.install.save').count(), 0, 'before the first record: nothing');
+      w = await withTrip('ios'); await w.evaluate(() => { state.trips[0].share = { token: 'tok123456789', me: 'a', dirty: false }; render(); }); assert.strictEqual(await w.locator('.install.save').count(), 0, 'a shared trip is on the server: nothing');
+      w = await withTrip('ios', { login: true }); await w.waitForTimeout(500); assert.strictEqual(await w.locator('.install.save').count(), 0, 'signed in with LINE (backup): nothing');
+      w = await withTrip('ios', { standalone: true }); assert.strictEqual(await w.locator('.install.save').count(), 0, 'the home-screen app: nothing');
+      w = await withTrip('line'); assert.strictEqual(await w.locator('.install.save').count(), 0, 'an in-app browser cannot add to the home screen: nothing');
+      w = await withTrip('ios', { expenses: 0 }); await w.click('[data-a=home]'); await w.waitForSelector('[data-a=new]'); await w.click('[data-a=new]'); await w.waitForSelector('#d-name'); await w.fill('#d-name', '予算なし'); await w.fill('#d-me', 'あおい'); await w.click('[data-a=save-trip]'); await w.waitForSelector('.ferr'); assert.ok((await w.innerText('.ferr')).includes('仮の数字で大丈夫です。あとから変えられます。'), 'a rough budget is fine: said when the budget blocks'); }
     q = await open('line'); await see(q, 'Safariで開いてください'); await see(q, 'アプリ内ブラウザ'); assert.strictEqual(await q.locator('[data-a=copy-site]').count(), 1); assert.strictEqual(await q.locator('text=' + benefit).count(), 0);
     q = await open('gsa'); await see(q, 'Safariで開いてください'); assert.strictEqual(await q.locator('text=' + benefit).count(), 0, 'the Google app browser is treated like an in-app browser');
     q = await open('iosweb'); await see(q, 'Safariで開いてください'); assert.strictEqual(await q.locator('a:has-text("Chromeで開く")').count(), 0, 'iPhone: no Chrome button');
-    q = await open('iosch'); assert.strictEqual(await q.locator('text=' + benefit).count(), 1, 'Chrome on iPhone is a real browser');
+    q = await open('iosch'); assert.strictEqual(await q.locator('.install').count(), 0, 'Chrome on iPhone is a real browser: the first page asks for nothing');
     q = await open('androidwv'); await see(q, 'Chromeで開いてください'); assert.ok((await q.getAttribute('a:has-text("Chromeで開く")', 'href')).startsWith('intent://localhost:8797/#Intent;scheme=https;package=com.android.chrome'), 'Android: a link that opens Chrome');
     q = await open('android'); assert.strictEqual(await q.locator('a:has-text("Chromeで開く")').count(), 0, 'Chrome itself: no such button');
     q = await open('ios', { standalone: true }); assert.strictEqual(await q.locator('.install').count(), 0, 'opened from the home screen: no install guidance'); assert.strictEqual(await q.locator('[data-a=ntf-home]').count(), 0, 'not logged in: no notification button');
