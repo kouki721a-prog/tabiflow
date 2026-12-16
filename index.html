@@ -150,7 +150,6 @@ html,body{overscroll-behavior-x:none}
 .lineg:active::after{opacity:.3}   /* pressed only: black 30% (no hover shade) */
 .lineg img,.lineg span{position:relative;z-index:1}
 .lineg:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.install.first{border:1.5px solid var(--sun);background:var(--cream);padding:12px 14px}
 .install{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:10px;font-size:calc(13px*var(--ts))}
 .install .btn{width:auto;padding:8px 14px;font-size:calc(14px*var(--ts));flex:none}
 .install a.btn{text-decoration:none;text-align:center}
@@ -1367,13 +1366,8 @@ const inAppBrowserUA = ua => /\bLine\/|\bGSA\/|FBAN|FBAV|FB_IAB|Instagram|MicroM
 const inAppBrowser = () => !isStandalone() && inAppBrowserUA(navigator.userAgent);
 const chromeIntent = () => 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;end';
 const BENEFIT = 'ホーム画面に追加すると、すぐ開けて、前日のお知らせも届きます。';
-function installBanner(first){
-  if (first && !isStandalone() && !inAppBrowser() && !bannerDismissed()){
-    const x = '<button class="x" data-a="dismiss-install" aria-label="案内を閉じる">' + icon('close', 18) + '</button>';
-    if (deferredInstall) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div></div><button class="btn" data-a="install">追加する</button>' + x + '</div>';
-    if (isIOS()) return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">共有 <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> →「ホーム画面に追加」（「Webアプリとして開く」はオンのまま）</div></div>' + x + '</div>';
-    return '<div class="install first"><div class="grow"><b>まずは、ホーム画面に追加してください。</b><div class="sub sm" style="margin-top:2px">追加すると、すぐ開けて、前日のお知らせも届きます。ブラウザのままだと、見え方が変わったり、データが消えたりすることがあります。</div><div class="sub sm howto" style="margin-top:4px">ブラウザのメニューから、「ホーム画面に追加」または「アプリをインストール」を選びます。</div></div>' + x + '</div>';
-  }
+function installBanner(first){   // the first page asks for nothing before the first trip exists: the note comes after the first record (saveNote); in-app browsers and the home-screen app keep their own lines
+  if (first && !isStandalone() && !inAppBrowser()) return '';
   return installBannerRest();
 }
 function installBannerRest(){
@@ -2619,6 +2613,15 @@ function quickForm(){
 }
 const coachKey = t => 'tabiwari.coach.' + t.id;
 const coachCard = t => lsGet(coachKey(t)) === '1' ? '<div class="coach"><b>はじめの3ステップ</b><ol><li>友だちを、下の［＋ 友だちを招待］から誘う</li><li>旅行中は、［＋］かひとことで、支出を記録する</li><li>帰ったら、［精算］で、誰が誰にいくらかを見る</li></ol><button class="link" data-a="coach-ok">わかった</button></div>' : '';
+/* the note after the first record (a trip that lives only on this device): what is at stake is known now, and one step keeps it. Not for a shared trip (the server has it), nor when LINE is signed in (backup), nor in the home-screen app / an in-app browser (the home screen cannot be reached from there) */
+const SAVE_HEAD = '記録できました。いまは、この端末にだけ入っています。', SAVE_SUB = 'ホーム画面に追加すると、消えにくくなります。';
+function saveNote(t){
+  if (!t.expenses.length || t.share || lineAcct.user || isStandalone() || inAppBrowser() || bannerDismissed()) return '';
+  const x = '<button class="x" data-a="dismiss-install" aria-label="案内を閉じる">' + icon('close', 18) + '</button>', head = '<b>' + SAVE_HEAD + '</b>';
+  if (deferredInstall) return '<div class="install save" style="margin:0 0 8px"><div class="grow">' + head + '<div class="sub sm">' + SAVE_SUB + '</div></div><button class="btn" data-a="install">追加する</button>' + x + '</div>';
+  if (isIOS()) return '<div class="install save" style="margin:0 0 8px"><div class="grow">' + head + '<div class="sub sm howto" style="margin-top:2px">' + SAVE_SUB + '共有 <span class="ic-inline" aria-hidden="true">' + icon('share', 16) + '</span> →「ホーム画面に追加」</div></div>' + x + '</div>';
+  return '<div class="install save" style="margin:0 0 8px"><div class="grow">' + head + '<div class="sub sm howto" style="margin-top:2px">' + SAVE_SUB + 'ブラウザのメニューから「ホーム画面に追加」を選びます。</div></div>' + x + '</div>';
+}
 const welcomeCard = t => lsGet('tabiwari.welcome.' + t.id) ? '<div class="install" style="margin:0 0 8px"><div class="grow"><b>参加しました。</b><div class="sub sm">支出は、下の［＋］か、ひとことで記録できます。割り勘は、自動で計算されます。</div></div><button class="btn line" data-a="welcome-ok" style="font-size:calc(14px*var(--ts));padding:8px 14px;width:auto">わかった</button></div>' : '';
 const tabHtml = (t, k) => k === 'exp' ? tabExp(t) : k === 'settle' ? tabSettle(t) : tabSave(t);
 /* two small first-time lines (they go away by themselves): how to write the one-line entry, and that a row can be swiped left to delete */
@@ -2627,7 +2630,7 @@ const quickHint = t => !t.expenses.length ? '<div class="hint"><span>' + (status
 const swipeHint = t => !lsGet(HINT_SWIPE) && t.expenses.length >= 3 && t.expenses.some(e => !isSettled(t, e)) ? '<div class="hint swiphint"><span>左にスワイプすると、支出を削除できます。</span><button class="link" data-a="hint-swipe-no">わかった</button></div>' : '';
 function tabExp(t){
   ui.canFind = t.expenses.length >= 6;   // the search box opens from the magnifier in the quick row
-  const coach = coachCard(t), help = coach ? '' : quickHint(t) || swipeHint(t);   // ONE helper line at a time: the first-steps card, else the how-to-write line, else the swipe line
+  const sn = saveNote(t), coach = sn ? '' : coachCard(t), help = sn || (coach ? '' : quickHint(t) || swipeHint(t));   // ONE helper line at a time: the first-steps card, else the how-to-write line, else the swipe line
   if (!t.expenses.length && coach) return routeStrip(t) + welcomeCard(t) + coach + quickForm() + stampBar(t);   // the first-steps card says what to do: the empty-state block waits (so the tab still fits on one page)
   if (!t.expenses.length) return routeStrip(t) + welcomeCard(t) + quickForm() + help + stampBar(t) + '<div class="empty exp0">' + ILL.note.replace('class="ill"', 'class="ill lg"') + '<b>まだ何も記録していません</b><span>最初の一件は、たとえば「夕食 2000円」。</span><button class="btn" data-a="add-exp">支出を記録する</button></div>';
   const done = status(t)[0] === '終了' ? '<div class="install" style="margin-bottom:8px"><div class="grow"><b>旅行おつかれさまでした。</b><div class="sub sm">まとめを、画像にして送れます。</div></div><button class="btn line" data-a="recap" style="font-size:calc(14px*var(--ts));padding:8px 14px">まとめ画像</button></div>' : '';
@@ -3711,7 +3714,7 @@ document.addEventListener('click', e => {
     const d = ui.draft, b = parseYen(d.budget), errs = {};
     d.err = ''; d.errs = null;
     if (!d.name.trim()) errs.name = '旅行の名前を入力してください。';
-    if (!(b > 0)) errs.budget = '予算を、1以上の数字で入力してください。';
+    if (!(b > 0)) errs.budget = '予算を、1以上の数字で入力してください。決まっていなければ、仮の数字で大丈夫です。あとから変えられます。';
     else if (b > 1000000000) errs.budget = '予算が、大きすぎます（10億円まで）。桁を、確かめてください。';   // the same ceiling as one expense: a longer number breaks the cards
     if (!d.me.trim() && !lineName()) errs.me = 'あなたの名前を入力してください。メンバーの一覧に、この名前で表示されます。';
     if (Object.keys(errs).length){ d.errs = errs; setTimeout(() => { const f = document.querySelector('.field.bad'); if (f) f.scrollIntoView({ block: 'center' }); }, 0); }   // no focus: that would open the keyboard
