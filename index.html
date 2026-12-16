@@ -1377,6 +1377,8 @@ function installBannerRest(){
     if (lineAcct.user && lineAcct.ntfHome === 'blocked') return '<div class="install"><div class="grow sub sm">通知が許可されていません。端末の設定で、Tabiflowの通知を許可してください。</div></div>';
     return '';
   }
+  const invitee = (ui.sheet && /^join/.test(ui.sheet.type)) || (state.trips.length > 0 && state.trips.every(t => t.share));   // someone who came in by a link (LINE's own browser) and whose trips all live on the server: "open it in Safari" would be a dead end, the link brings them back
+  if (inAppBrowser() && invitee) return '';
   if (inAppBrowser()){
     const to = isIOS() ? 'Safari' : 'Chrome';
     return '<div class="install col"><div><b>' + to + 'で開いてください。</b><div class="sub sm">LINEやGoogleなどのアプリ内ブラウザでは、ホーム画面に追加できません。メニューから「' + to + 'で開く」を選んでください。</div></div>' + (/Android/.test(navigator.userAgent) ? '<a class="btn sm" href="' + chromeIntent() + '">Chromeで開く</a>' : '') + '<button class="btn line sm" data-a="copy-site">リンクをコピーして、' + to + 'に貼り付ける</button></div>';
