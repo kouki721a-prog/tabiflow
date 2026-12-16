@@ -1188,6 +1188,14 @@ function themeKey(id, saved){
 /* ふたり旅の言い方 (v183): with exactly two people the app says "ふたり" instead of "みんな" / "全員" / "2人". */
 function crewWord(t){ return t.members.length === 2 ? 'ふたり' : 'みんな'; }
 /* The text sent with an invitation (LINE / share sheet): who invites, which trip, when, and how many, before the link. The sender name is cut at 8 characters; the trip name is kept whole. */
+/* the words for the group chat: who sends how much to whom in one round. lines: [{ from, to, amount }] with names, notes: [{ name, note }] (how a receiver wants to be paid). Plain, soft, no link. */
+function settleText(tripName, n, lines, notes){
+  var out = ['【' + tripName + '】第' + n + '回の精算です。送金は、次のとおりです。'];
+  (lines || []).forEach(function(l){ out.push(l.from + 'さん → ' + l.to + 'さん　' + Number(l.amount).toLocaleString('ja-JP') + '円'); });
+  var ns = (notes || []).filter(function(x){ return x && x.note; });
+  if (ns.length){ out.push(''); out.push('受け取り方'); ns.forEach(function(x){ out.push(x.name + 'さん：' + x.note); }); }
+  return out.join('\n');
+}
 function inviteText(t, fromName, url){
   const md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), ymd = x => Number(x.slice(0, 4)) + '/' + md(x);
   const ok = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
@@ -2655,6 +2663,11 @@ function recvLine(t, p, k){
   return mine ? '<div class="rline"><span>' + esc(nameOf(t, p.from)) + 'さんが払ったと言っています</span><button class="rbtn" data-a="toggle-recv" data-k="' + esc(k) + '">受け取った</button></div>'
     : '<div class="rline"><span>払った・受け取り待ち</span></div>';
 }
+function settleShareText(t, pays, n){   // the round's transfers as words (names resolved), with the receivers' notes
+  const to = [...new Set(pays.map(p => p.to))];
+  return settleText(t.name, n, pays.map(p => ({ from: nameOf(t, p.from), to: nameOf(t, p.to), amount: p.amount })), to.map(id => { const m = t.members.find(x => x.id === id); return m && m.note ? { name: m.name, note: m.note } : null; }).filter(Boolean));
+}
+const settleShareBtn = (id) => '<button class="btn line" data-a="settle-share"' + (id ? ' data-id="' + esc(id) + '"' : '') + ' style="margin-top:12px">この内容を、LINEなどで送る</button>';
 function xferList(t, pays, n){
   const order = [], by = {};   // grouped by who receives; a receiver with two or more payers gets a header with the total
   pays.forEach(p => { if (!by[p.to]){ by[p.to] = []; order.push(p.to); } by[p.to].push(p); });
@@ -2696,7 +2709,7 @@ function tabSettle(t){
   if (!has) h += '<div class="panel"><b>未精算の支出はありません。</b><div class="sub">これから記録する支出は、第' + n + '回の精算になります。</div></div>';
   if (!has && recapNudge(t)) h += '<div class="panel recapnudge" style="margin-top:10px"><b>みんなの精算が済みました。</b><div class="sub">旅のまとめを、画像にして、友だちに送れます。</div><div class="row" style="margin-top:8px"><button class="btn line sm" data-a="recap">まとめ画像をつくる</button><button class="link" data-a="recap-nudge-no" style="width:auto">あとで</button></div></div>';
   else if (!pays.length) h += '<div class="panel"><b>送金は必要ありません。</b><div class="sub">全員の支払いがちょうど同じです。</div></div>';
-  else h += xferList(t, pays, n);
+  else h += xferList(t, pays, n) + settleShareBtn('');
   if (open.adjustments.length) h += '<div class="panel" style="margin-top:10px"><b>過去の精算の変更による差額</b>' + open.adjustments.map(a => '<div class="sub sm" style="margin-top:4px">' + esc(a.note || '支出の変更') + '：' + netLine(t, a.nets) + '</div>').join('') + '</div>';
   if (has) h += '<button class="btn" data-a="settle-ask" style="margin-top:14px">この精算を確定する</button><div class="sub sm" style="margin-top:6px;text-align:center">確定すると、いまの支出が第' + n + '回にまとまります。送金は、そのあとで、各自が行います。</div>';
   h += '</div>';
@@ -2875,7 +2888,7 @@ function viewSheet(){
         '<span class="lab">この回の支出（' + exps.length + '件）</span>' + (exps.length ? '<div class="list">' + exps.map(e => '<div class="item slim"><div class="grow"><div class="t">' + esc(e.title || (CAT[e.cat] || CAT.other)[2]) + '</div><div class="sub sm">' + fmtDate(e.date) + '・' + esc(nameOf(t, e.payer)) + 'が払った</div></div><div class="amt">' + yen(e.amount) + '</div></div>').join('') + '</div>' : '<div class="sub">支出は、あとで削除されました。</div>') +
         (adjs.length ? '<span class="lab">この回に含めた、過去の精算の変更による差額</span><div class="list">' + adjs.map(a => '<div class="item slim"><div class="grow"><div class="t">' + esc(a.note || '支出の変更') + '</div><div class="sub sm">' + netLine(t, a.nets) + '</div></div></div>').join('') + '</div>' : '') +
         '<div class="sub sm" style="margin-top:10px">送金の金額は、確定したときのものです。このあとに支出を変更すると、差額は、いまの回に入ります。</div>';
-      foot = '<button class="link" data-a="close-sheet">閉じる</button>';
+      foot = (st.transfers.length ? settleShareBtn(st.id).replace(' style="margin-top:12px"', '') : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
     }
   } else if (s.type === 'note'){
     const mine = t.members.find(m => m.id === meId(t));
@@ -3683,6 +3696,14 @@ document.addEventListener('click', e => {
     }
   }
   else if (a === 'share-start'){ readSheet(); s.sharing = true; startShare(t).then(() => { if (ui.sheet) ui.sheet.sharing = false; render(); }); }
+  else if (a === 'settle-share'){   // the round as words for the group chat: the share sheet (LINE is in it), else the clipboard. No login needed.
+    const st = id ? (t.settlements || []).find(x => x.id === id) : null, n = st ? roundNo(t, st.id) : (t.settlements || []).length + 1, pays = st ? st.transfers : settle(roundBalances(t).net);
+    if (!pays.length) return;
+    const text = settleShareText(t, pays, n);
+    if (navigator.share){ navigator.share({ text: text }).catch(() => {}); }
+    else { try { navigator.clipboard.writeText(text).then(() => flash('コピーしました'), () => {}); } catch(err){} }
+    return;
+  }
   else if (a === 'share-copy'){
     const url = Share.linkFor(t.share.token, location), text = inviteText(t, (t.members.find(x => x.id === meId(t)) || {}).name, '');
     if (navigator.share){ navigator.share({ title: 'Tabiflow', text: text, url: url }).catch(() => {}); }
