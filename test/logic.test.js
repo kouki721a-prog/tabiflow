@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {settleText, crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
+const L = new Function(m[1] + '; return {countSrc, settleText, crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -71,6 +71,7 @@ for (const f of [t => { t.name = '  '; }, t => { t.budget = 0; }, t => { t.end =
   assert.strictEqual(L.sanitizeTrip(t, 'x').expenses.length, 1, 'rows that cannot be valid are dropped'); }
 assert.strictEqual(L.sanitizeTrip(null, 'x'), null); assert.strictEqual(L.sanitizeTrip('str', 'x'), null);
 { // the invitation text: who, which trip, when, how many, then the link
+  assert.strictEqual(L.countSrc('ig'), 'ig'); assert.strictEqual(L.countSrc('line'), 'line'); assert.strictEqual(L.countSrc(null), 'direct'); assert.strictEqual(L.countSrc(''), 'direct'); assert.strictEqual(L.countSrc('x'), 'other'); assert.strictEqual(L.countSrc('<script>'), 'other', 'only four names ever leave');
   const I = L.inviteText, U = 'https://x.dev/#t=abc', mem = n => Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: 'x' + i }));
   assert.strictEqual(I({ name: '福岡', start: '2027-03-02', end: '2027-03-05', members: mem(3) }, 'あおい', U), 'あおいさんが、「福岡」の割り勘に招待しています。\n3/2〜3/5・3人\n' + U);
   assert.strictEqual(I({ name: '京都', start: '2027-05-10', end: '2027-05-11', members: mem(2) }, 'みく', U), 'みくさんが、「京都」の割り勘に招待しています。\n5/10〜5/11・ふたり\n' + U);

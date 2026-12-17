@@ -1197,6 +1197,8 @@ function settleText(tripName, n, lines, notes){
   if (ns.length){ out.push(''); out.push('受け取り方'); ns.forEach(function(x){ out.push(x.name + 'さん：' + x.note); }); }
   return out.join('\n');
 }
+/* the kind of link a visit came from (?src=): only these four are ever sent */
+function countSrc(v){ return v === 'ig' || v === 'line' ? v : v ? 'other' : 'direct'; }
 function inviteText(t, fromName, url){
   const md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), ymd = x => Number(x.slice(0, 4)) + '/' + md(x);
   const ok = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
@@ -1467,7 +1469,7 @@ async function startShare(t){
   try { const rows = Sync.flatten([t]), r = await Share.ops(token, Sync.diff(t.share.snap, rows)); t.share.snap = rows; t.share.rev = r.rev; ok = true; } catch(e){ why = e; }
   if (!ok){ t.id = oldId; ui.tripId = oldId; delete t.share; persist(); render(); flash(Share.errText(why)); return; }
   lsSet(GONE_KEY, JSON.stringify(readGone().concat(oldId)));   // the trip has a new id now: tell the backup to drop the copy it holds under the old one (it used to stay, as a duplicate)
-  persist(); if (lineAcct.user) bkSoon(); linkMe(t); render(); flash('共有を始めました');
+  persist(); if (lineAcct.user) bkSoon(); linkMe(t); render(); countSend('share_start'); flash('共有を始めました');
 }
 function showJoinList(){ setTimeout(() => { const c = document.querySelector('.sheet .chips'); if (c) c.scrollIntoView({ block: 'nearest', behavior: calm() ? 'smooth' : 'auto' }); }, 0); }   // the error is in the footer, the member list further down: bring the list into view (no focus, no keyboard)
 async function beginJoin(token){
@@ -1490,7 +1492,23 @@ function openFromUrl(href){
   if (!state.trips.some(x => x.id === id)) return false;
   ui.sheet = null; ui.view = 'trip'; ui.tripId = id; ui.tab = u.searchParams.get('tab') === 'settle' ? 'settle' : phaseTab(state.trips.find(x => x.id === id)); ui.q = ''; ui.qOpen = false; ui.catF = null; ui.swp = null; ui.resetScroll = true; render(); return true;
 }
+/* 利用状況の数え上げ (privacy.html): five kinds of event and four kinds of link, as totals on the server. No id of any kind is sent; the person can turn it off in the settings. */
+const COUNT_OFF = 'tabiwari.nocount', countOn = () => lsGet(COUNT_OFF) !== '1';
+let countSrcNow = 'direct';
+function countSend(e){ if (!countOn()) return; try { fetch('/api/count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: e, s: countSrcNow }), keepalive: true }).catch(() => {}); } catch(err){ /* never in the way */ } }
+function countVisit(){   // once per browser session; ?src= is read, then taken out of the address (the way #t= is)
+  let src = null; try { const u = new URL(location.href); src = u.searchParams.get('src'); if (src !== null){ u.searchParams.delete('src'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch(e){ /* none */ }
+  let seen = null; try { seen = sessionStorage.getItem('tabiwari.sess'); } catch(e){ /* none */ }
+  if (seen){ countSrcNow = seen; return; }
+  countSrcNow = countSrc(src); try { sessionStorage.setItem('tabiwari.sess', countSrcNow); } catch(e){ /* none */ }
+  countSend('visit');
+}
+async function countsLoad(){
+  const s = ui.sheet; const r = await ctCall('/api/admin/counts'); if (ui.sheet !== s) return;
+  if (r.ok){ s.data = r.data; s.err = ''; } else { s.data = null; s.err = r.status === 403 ? '運営者のアカウントで、ログインしてください。' : '読み込めませんでした。もう一度お試しください。'; } render();
+}
 function bootShare(){
+  countVisit();
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openFromUrl(e.data.open); });
   openFromUrl(location.href);
   lineInit();
@@ -2964,11 +2982,12 @@ function viewSheet(){
         : '<div class="item slim acc"><div class="grow"><div class="sub sm" style="margin:0">ログインすると、旅行をバックアップして、通知を使えます。</div></div></div><div style="padding:0 20px 16px"><button class="lineg" data-a="line-login"><img src="icons/line-login-icon.png" alt=""><span>LINEでログイン</span></button></div>') + '</div>' : '') +
       '<div class="list">' + (lineAcct.login ? '<a class="item slim acc" href="' + OA_URL + '" target="_blank" rel="noopener">' + ico('userplus') + '<div class="grow"><div class="t">友だち追加する</div><div class="sub sm">LINEにも、お知らせが届きます。</div></div>' + chev + '</a>' : '') +
       '<div class="item slim acc"><span class="ico" aria-hidden="true">' + tabimaru(15) + '</span><div class="grow"><div class="t">たびまるの、ひとこと</div><div class="sub sm">節目のときだけ、ひとこと言います。</div></div><button class="sw" role="switch" aria-checked="' + maruOn() + '" aria-label="たびまるのひとこと" data-a="maru-toggle"></button></div>' +
+      '<div class="item slim acc"><span class="ico" aria-hidden="true">' + icon('shield', 18) + '</span><div class="grow"><div class="t">利用状況の数え上げに協力する</div></div><button class="sw" role="switch" aria-checked="' + countOn() + '" aria-label="利用状況の数え上げに協力する" data-a="count-toggle"></button></div>' +
       '<a class="item slim acc" href="' + IG_URL + '" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">' + igIcon + '</span><div class="grow"><div class="t">Instagramで、使い方を見る</div></div>' + chev + '</a>' +
       (CFG.legalReady ? '<a class="item slim acc" href="terms.html">' + ico('doc') + '<div class="grow"><div class="t">利用規約</div></div>' + chev + '</a><a class="item slim acc" href="privacy.html">' + ico('shield') + '<div class="grow"><div class="t">プライバシーポリシー</div></div>' + chev + '</a>' : '') +
       '<button class="item slim acc" data-a="contact-open">' + ico('mail') + '<div class="grow"><div class="t">ご意見・お問い合わせ</div><div class="sub sm">使い方・不具合・ご要望</div></div>' + chev + '</button>' +
-        (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧</div><div class="sub sm">運営者だけに表示されます</div></div>' + chev + '</button>' : '') +
-      '<div class="item slim acc"><span class="ico" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><div class="grow"><div class="t">Tabiflow</div><div class="sub sm">' + (s.ver && lineAcct.user && lineAcct.user.admin ? '版 ' + esc(s.ver) : '旅行の予算管理と割り勘') + '</div></div></div></div>';
+        (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧</div><div class="sub sm">運営者だけに表示されます' + (s.ver ? '・版 ' + esc(s.ver) : '') + '</div></div>' + chev + '</button>' : '') +
+      '</div>';   // the name row (it only said what the app is) went to make room for the count switch; the operator's build id is on the inbox row: the sheet stays on one screen
     foot = '';
   }
   if (s.type === 'line-account'){
@@ -3053,6 +3072,14 @@ function viewSheet(){
       foot = (s.err ? '<div class="err" role="alert" style="margin:0 0 8px">' + esc(s.err) + '</div>' : '') + '<button class="btn" data-a="ct-send" id="ct-send"' + (ctCan(s) && !s.busy ? '' : ' disabled') + '>' + (s.busy ? '送っています…' : '送る') + '</button>';
     }
   }
+  if (s.type === 'counts'){
+    ttl = '利用状況の数';
+    const EV = [['visit', '開いた'], ['trip_create', '旅行をつくった'], ['share_start', '共有を始めた'], ['share_join', '共有に参加した'], ['recap_share', 'まとめ画像を送った']], SR = [['ig', 'Instagram'], ['line', 'LINE'], ['direct', '直接'], ['other', 'その他']];
+    const cell = (ev, sr) => { const x = ((s.data && s.data.totals) || []).find(q => q.event === ev && q.src === sr); return x ? (x.n === null ? '5未満' : x.n) : 0; };
+    body = '<div class="ct-note" style="margin:0 0 10px">運営者だけに表示されます。最近' + ((s.data && s.data.days) || 14) + '日の合計です。5に満たない数は、「5未満」と表示します。</div>' + (!s.data ? '<div class="sub">読み込んでいます…</div>' :
+      '<div class="list">' + EV.map(e => '<div class="item slim"><div class="grow"><div class="t">' + e[1] + '</div><div class="sub sm">' + SR.map(r => r[1] + ' ' + cell(e[0], r[0])).join('・') + '</div></div></div>').join('') + '</div>');
+    foot = (s.err ? '<div class="err" role="alert" style="margin:0 0 8px">' + esc(s.err) + '</div>' : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
+  }
   if (s.type === 'contact-inbox'){
     ttl = s.items ? 'お問い合わせ（' + s.items.length + '件）' : 'お問い合わせ';
     const kn = k => (CT_KINDS.find(x => x[0] === k) || CT_KINDS[3])[1], when = at => { const d = new Date(at * 1000); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -3064,7 +3091,7 @@ function viewSheet(){
         '<div class="row" style="gap:10px;align-items:center;margin-top:6px"><button class="btn sm" id="ct-rsend" data-a="ct-rsend" style="width:auto;min-height:44px;padding:0 18px"' + (s.rbusy || !(s.rtext || '').trim() ? ' disabled' : '') + '>' + (s.rbusy ? '送っています…' : 'LINEで送る') + '</button><button class="link" data-a="ct-rcancel" style="width:auto;min-height:44px;padding:0 8px">やめる</button></div><div class="ct-note" style="margin:0">' + esc(x.contact) + 'さんの、公式LINEに届きます。</div>'
         : '<button class="btn' + (x.answer ? ' line' : '') + ' sm" data-a="ct-ropen" data-id="' + esc(x.id) + '" style="width:auto;min-height:44px;padding:0 18px;margin-top:8px">' + (x.answer ? 'もう一度返信する' : '返信する') + '</button>') : '') +
       '<button class="link" data-a="ct-del" data-id="' + esc(x.id) + '" style="width:auto;padding:6px 0;margin-top:2px;min-height:44px;display:block">削除</button></div>').join('') : '<div class="empty">まだ、ありません。</div>');
-    foot = (s.err ? '<div class="err" role="alert" style="margin:0 0 8px">' + esc(s.err) + '</div>' : '') + '<button class="link" data-a="close-sheet">閉じる</button>';
+    foot = (s.err ? '<div class="err" role="alert" style="margin:0 0 8px">' + esc(s.err) + '</div>' : '') + '<button class="link" data-a="counts-open">利用状況の数を見る</button><button class="link" data-a="close-sheet">閉じる</button>';
   }
   if (s.type === 'admin-claim'){
     ttl = '運営者の設定';
@@ -3552,7 +3579,7 @@ document.addEventListener('click', e => {
   else if (a === 'recap'){ openRecap(t); return; }
   else if (a === 'cap-amt'){ s.capAmt = !s.capAmt; }
   else if (a === 'recap-share'){
-    const f = s.file; if (!f) return;
+    const f = s.file; if (!f) return; countSend('recap_share');
     navigator.share({ files: [f], title: t.name + ' のまとめ', text: (rc0 => rc0 ? recapCaption(rc0, !!s.capAmt) : '')(recapData(t)) }).catch(er => { if (er && er.name !== 'AbortError' && ui.sheet && ui.sheet.type === 'recap'){ ui.sheet.err = '共有できませんでした。画像を長押しして、保存してください。'; render(); } });
     return;
   }
@@ -3700,7 +3727,7 @@ document.addEventListener('click', e => {
       if (!me){ me = uid(); jt.members.push(Object.assign({ id: me, name: nm, pos: nextPos(jt) }, state.payNote ? { note: state.payNote } : {})); }
       if (!s.pick) lsSet('tabiwari.welcome.' + jt.id, '1');   // someone new: show the short guide once
       jt.share.me = me; state.trips.push(jt); ui.sheet = null; ui.view = 'trip'; ui.tripId = jt.id; ui.tab = phaseTab(jt); ui.resetScroll = true;
-      save(); render(); flash('参加しました'); return;
+      save(); render(); countSend('share_join'); flash('参加しました'); return;
     }
   }
   else if (a === 'share-start'){ readSheet(); s.sharing = true; startShare(t).then(() => { if (ui.sheet) ui.sheet.sharing = false; render(); }); }
@@ -3755,7 +3782,7 @@ document.addEventListener('click', e => {
       const nt = { id: uid(), name: d.name.trim(), start: d.start, end: d.end, budget: b, paid: {}, received: {}, savings: {}, settlements: [], adjustments: [],
         members: [Object.assign({ id: uid(), name: me, pos: 0 }, state.payNote ? { note: state.payNote } : {})], expenses: [] };
       const next = !!d.from;
-      state.trips.push(nt); if (!next) lsSet(coachKey(nt), '1'); save(); ui.view = 'trip'; ui.tripId = nt.id; ui.tab = phaseTab(nt); ui.draft = null; setTimeout(() => issueTicket(nt), 60);
+      state.trips.push(nt); countSend('trip_create'); if (!next) lsSet(coachKey(nt), '1'); save(); ui.view = 'trip'; ui.tripId = nt.id; ui.tab = phaseTab(nt); ui.draft = null; setTimeout(() => issueTicket(nt), 60);
       if (next) setTimeout(() => { const b = document.querySelector('[data-a="invite"][data-id="' + nt.id + '"]'); if (b) b.click(); }, 0);   // opens the invite right away, for the same friends
     }
   }
@@ -3871,6 +3898,8 @@ document.addEventListener('click', e => {
   else if (a === 'maru-open'){ ui.sheet = { type: 'maru', pick: null }; }
   else if (a === 'grow-open'){ ui.sheet = { type: 'grow' }; ui.growAt = performance.now(); }
   else if (a === 'maru-q'){ ui.sheet.pick = el.getAttribute('data-v'); }
+  else if (a === 'count-toggle'){ lsSet(COUNT_OFF, countOn() ? '1' : null); render(); return; }
+  else if (a === 'counts-open'){ ui.sheet = { type: 'counts', back: s && (s.type === 'app-settings' || s.type === 'contact-inbox') ? s : null, data: null, err: '' }; countsLoad(); }
   else if (a === 'maru-toggle'){ lsSet(MARU_KEY, maruOn() ? '0' : null); render(); return; }
   else if (a === 'usage-toggle'){ const open = ui.usageOpen || !!ui.catF; if (open){ ui.usageOpen = false; ui.catF = null; } else ui.usageOpen = true; render(); return; }
   else if (a === 'hint-swipe-no'){ lsSet(HINT_SWIPE, '1'); render(); return; }
