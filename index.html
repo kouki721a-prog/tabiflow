@@ -2986,7 +2986,7 @@ function viewSheet(){
       '<a class="item slim acc" href="' + IG_URL + '" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">' + igIcon + '</span><div class="grow"><div class="t">Instagramで、使い方を見る</div></div>' + chev + '</a>' +
       (CFG.legalReady ? '<a class="item slim acc" href="terms.html">' + ico('doc') + '<div class="grow"><div class="t">利用規約</div></div>' + chev + '</a><a class="item slim acc" href="privacy.html">' + ico('shield') + '<div class="grow"><div class="t">プライバシーポリシー</div></div>' + chev + '</a>' : '') +
       '<button class="item slim acc" data-a="contact-open">' + ico('mail') + '<div class="grow"><div class="t">ご意見・お問い合わせ</div><div class="sub sm">使い方・不具合・ご要望</div></div>' + chev + '</button>' +
-        (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧</div><div class="sub sm">運営者だけに表示されます' + (s.ver ? '・版 ' + esc(s.ver) : '') + '</div></div>' + chev + '</button>' : '') +
+        (lineAcct.user && lineAcct.user.admin ? '<button class="item slim acc" data-a="inbox-open">' + ico('doc') + '<div class="grow"><div class="t">お問い合わせの一覧・利用状況</div><div class="sub sm">運営者だけに表示されます' + (s.ver ? '・版 ' + esc(s.ver) : '') + '</div></div>' + chev + '</button>' : '') +
       '</div>';   // the name row (it only said what the app is) went to make room for the count switch; the operator's build id is on the inbox row: the sheet stays on one screen
     foot = '';
   }
