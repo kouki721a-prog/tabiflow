@@ -2673,16 +2673,18 @@ function settleShareText(t, pays, n){   // the round's transfers as words (names
   return settleText(t.name, n, pays.map(p => ({ from: nameOf(t, p.from), to: nameOf(t, p.to), amount: p.amount })), to.map(id => { const m = t.members.find(x => x.id === id); return m && m.note ? { name: m.name, note: m.note } : null; }).filter(Boolean));
 }
 const settleShareBtn = (id) => '<button class="btn line" data-a="settle-share"' + (id ? ' data-id="' + esc(id) + '"' : '') + ' style="margin-top:12px">この内容を、LINEなどで送る</button>';
-function xferList(t, pays, n){
+function xferList(t, pays, n, rid){   // rid: the settled round's id (its detail sheet); empty for the round still open
   const order = [], by = {};   // grouped by who receives; a receiver with two or more payers gets a header with the total
   pays.forEach(p => { if (!by[p.to]){ by[p.to] = []; order.push(p.to); } by[p.to].push(p); });
   const row = (p, grouped) => { const k = payKey(n, p), on = !!t.paid[k];
     return '<div class="xfer ' + (on ? 'done' : '') + (on && ui.justPaid === k ? ' pop' : '') + '"><span class="avs">' + av(t, p.from) + '</span>' +
       '<div class="names"><span class="nm">' + (grouped ? esc(nameOf(t, p.from)) : esc(nameOf(t, p.from)) + ' → ' + esc(nameOf(t, p.to))) + '</span></div><div class="amt">' + yen(p.amount) + '</div>' +
       '<button class="paidbtn ' + (on ? 'on' : '') + '" data-a="toggle-paid" data-k="' + esc(k) + '" aria-label="' + (on ? '済みを取り消す' : '済みにする') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? icon('check', 14) + '済み' : '<span class="ring" aria-hidden="true"></span>済み') + '</button>' + recvLine(t, p, k) + (on ? '' : (pb => pb ? '<div class="rline"><span>' + yen(pb) + 'で済みにしていました。金額が変わったので、もう一度、確認してください。</span></div>' : '')(paidBefore(t.paid, n, p))) + '</div>'; };
+  const rest = pays.filter(p => !t.paid[payKey(n, p)]).length;   // two or more still open: everybody paid in cash on the spot, one tap marks them all
+  const all = rest >= 2 ? '<button class="link" data-a="paid-all" data-id="' + esc(rid || '') + '" style="min-height:44px;margin-top:4px">' + rest + '件ぜんぶ、済みにする</button>' : '';
   return order.map(to => { const g = by[to];
     return (g.length > 1 ? '<div class="xgroup"><div class="xhead"><span>' + esc(nameOf(t, to)) + 'さんへ</span><span>合計 ' + yen(g.reduce((a, p) => a + p.amount, 0)) + '</span></div><div class="list">' + g.map(p => row(p, true)).join('') + '</div></div>'
-      : '<div class="list xl">' + row(g[0], false) + '</div>') + noteLine(t, to); }).join('');
+      : '<div class="list xl">' + row(g[0], false) + '</div>') + noteLine(t, to); }).join('') + all;
 }
 /* a trip that is not shared cannot send settlement / advance notices (they come from the server): say so, once, quietly; a tap starts sharing */
 function shareHint(t){
@@ -2890,7 +2892,7 @@ function viewSheet(){
       const exps = t.expenses.filter(e => e.settleId === st.id), adjs = (t.adjustments || []).filter(a => a.settleId === st.id);
       ttl = '第' + n + '回の精算';
       body = '<div class="sub" style="margin-top:12px">' + fmtDate(st.at) + ' に確定・支出 ' + yen(st.total) + '</div><span class="lab">送金</span>' +
-        (st.transfers.length ? xferList(t, st.transfers, n) : '<div class="panel"><b>送金は必要ありませんでした。</b></div>') +
+        (st.transfers.length ? xferList(t, st.transfers, n, st.id) : '<div class="panel"><b>送金は必要ありませんでした。</b></div>') +
         '<span class="lab">この回の支出（' + exps.length + '件）</span>' + (exps.length ? '<div class="list">' + exps.map(e => '<div class="item slim"><div class="grow"><div class="t">' + esc(e.title || (CAT[e.cat] || CAT.other)[2]) + '</div><div class="sub sm">' + fmtDate(e.date) + '・' + esc(nameOf(t, e.payer)) + 'が払った</div></div><div class="amt">' + yen(e.amount) + '</div></div>').join('') + '</div>' : '<div class="sub">支出は、あとで削除されました。</div>') +
         (adjs.length ? '<span class="lab">この回に含めた、過去の精算の変更による差額</span><div class="list">' + adjs.map(a => '<div class="item slim"><div class="grow"><div class="t">' + esc(a.note || '支出の変更') + '</div><div class="sub sm">' + netLine(t, a.nets) + '</div></div></div>').join('') + '</div>' : '') +
         '<div class="sub sm" style="margin-top:10px">送金の金額は、確定したときのものです。このあとに支出を変更すると、差額は、いまの回に入ります。</div>';
@@ -3828,6 +3830,13 @@ document.addEventListener('click', e => {
   }
   else if (a === 'undo'){ const f = ui.undo; ui.toast = null; ui.undo = null; toastN++; if (f) f(); else render(); return; }
 
+  else if (a === 'paid-all'){   // every transfer still open in this round: done in one tap, and the toast can take it back
+    const st = id ? (t.settlements || []).find(x => x.id === id) : null, n = st ? roundNo(t, st.id) : (t.settlements || []).length + 1, pays = st ? st.transfers : settle(roundBalances(t).net);
+    const ks = pays.map(p => payKey(n, p)).filter(k => !t.paid[k]); if (!ks.length) return;
+    ks.forEach(k => { t.paid[k] = true; }); ui.justPaid = null; save();
+    const tid = t.id; flash(ks.length + '件を、済みにしました', () => { const tt = state.trips.find(x => x.id === tid); if (!tt) return; ks.forEach(k => { delete tt.paid[k]; if (tt.received) delete tt.received[k]; }); save(); render(); });
+    return;
+  }
   else if (a === 'toggle-paid'){ const k = el.getAttribute('data-k'); if (t.paid[k]){ delete t.paid[k]; if (t.received) delete t.received[k]; ui.justPaid = null; } else { t.paid[k] = true; ui.justPaid = k; } save(); }
   else if (a === 'toggle-recv'){ const k = el.getAttribute('data-k'); t.received = t.received || {}; if (!t.paid[k]) return; if (t.received[k]) delete t.received[k]; else t.received[k] = true; save(); }
   else if (a === 'settle-ask'){ if (openItems(t).expenses.length || openItems(t).adjustments.length) ui.sheet = { type: 'settle-confirm', err: '' }; }
