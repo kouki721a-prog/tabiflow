@@ -1,4 +1,4 @@
-/* Makes the three screen pictures on the first page (icons/lp/*.png) from the app itself with sample data.   node icons/make-lp.js   (needs playwright and a served dist/ on :8797) */
+/* Makes the three screen pictures on the first page (icons/lp/*.png, the sources) from the app itself with sample data; the first page serves lossless .webp copies of them (convert with Pillow: Image.open(f).save(f[:-4]+'.webp','WEBP',lossless=True,method=6)).   node icons/make-lp.js   (needs playwright and a served dist/ on :8797) */
 const { chromium, devices } = require('playwright'), path = require('path');
 (async () => {
   const b = await chromium.launch();
