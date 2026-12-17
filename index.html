@@ -1888,9 +1888,9 @@ function viewHomeEmpty(){
     '<button class="btn line" data-a="join-paste">友だちに招待された方は、こちら</button>' +
     '<div class="home0-tags"><span>無料。ホーム画面に追加すると、すぐ開けます。</span><span>LINEでログインすると、精算のお知らせが届きます。</span></div></div>' +
     '<section class="lp-sec"><div class="lp-hd"><h2>出発前から、帰ったあとまで</h2>' + ILL.train + '</div><div' + lpRv('rail', 'lp-rail', true) + '>' +
-      stages.map(x => '<div' + lpRv('st' + x[0], 'lp-stage') + '><span class="n" aria-hidden="true">' + x[0] + '</span><small>' + x[1] + '</small><h3>' + x[2] + '</h3><p>' + x[3] + '</p><div class="lp-shot"><img src="icons/lp/' + x[4] + '.png" alt="' + x[5] + '" width="366" height="' + x[6] + '" loading="lazy"></div></div>').join('') + '</div></section>' +
+      stages.map(x => '<div' + lpRv('st' + x[0], 'lp-stage') + '><span class="n" aria-hidden="true">' + x[0] + '</span><small>' + x[1] + '</small><h3>' + x[2] + '</h3><p>' + x[3] + '</p><div class="lp-shot"><img src="icons/lp/' + x[4] + '.webp" alt="' + x[5] + '" width="366" height="' + x[6] + '" loading="lazy"></div></div>').join('') + '</div></section>' +
     '<section class="lp-sec"><h2>記録するたびに、旅が進む</h2><p class="lp-sub">夕食を書いて［記録］を押すと、今日のミッションがひとつ進みます。</p><div class="lp-plain">' +
-      play.map((x, i) => '<div' + lpRv('pl' + (i + 1), 'lp-play') + '><small>' + x[0] + '</small><h3>' + x[1] + '</h3><p>' + x[2] + '</p><div class="lp-shot"><img src="icons/lp/' + x[3] + '.png" alt="' + x[4] + '" width="366" height="' + x[5] + '" loading="lazy"></div></div>').join('') +
+      play.map((x, i) => '<div' + lpRv('pl' + (i + 1), 'lp-play') + '><small>' + x[0] + '</small><h3>' + x[1] + '</h3><p>' + x[2] + '</p><div class="lp-shot"><img src="icons/lp/' + x[3] + '.webp" alt="' + x[4] + '" width="366" height="' + x[5] + '" loading="lazy"></div></div>').join('') +
       '<div' + lpRv('pl3', 'lp-maru') + '><span class="lp-mr" aria-hidden="true">' + tabimaruLv(58, 4) + '</span><p>スタンプが増えると、たびまるが、帽子や旗をつけて成長します。旅行をつくった日には、切符が出てきます。</p></div></div></section>' +
     '<section class="lp-sec"><div class="lp-hd"><h2>割り勘の、明細</h2>' + ILL.note + '</div><div' + lpRv('feat', 'lp-feat') + '>' + feats.map(x => '<div class="ln"><b>' + x[0] + '</b><i></i><span>' + x[1] + '</span></div>').join('') + '</div></section>' +
     '<section class="lp-sec"><h2>お知らせで、忘れない</h2><p class="lp-sub">開かなくても、届きます。</p>' +

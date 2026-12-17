@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const dist = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'dist');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.css': 'text/css' };
 let slow = 0;   // a test can make the server slow, to see what comes from the service worker's cache
 const srv = http.createServer((q, r) => { const pth = q.url.split('?')[0]; if (/^\/(terms|privacy)\.html$/.test(pth)){ r.writeHead(308, { Location: pth.replace('.html', '') }); return r.end(); }   // like the real host: x.html redirects to /x
   const f = path.join(dist, pth === '/' ? 'index.html' : /^\/(terms|privacy)$/.test(pth) ? pth + '.html' : pth); setTimeout(() => fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end('{}'); } else { r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain' }); r.end(d); } }), slow); }).listen(8797);
@@ -33,7 +33,7 @@ try {
     assert.ok(await p.$eval('.lp-stage .n', n => n.getBoundingClientRect().left - 2 >= document.querySelector('.home0').getBoundingClientRect().left), 'the route dots are not cut off on the left (the ring is 2px wide)'); assert.strictEqual(await p.locator('.lp-stage').count(), 3); assert.strictEqual(await p.locator('.lp-feat .ln').count(), 6); assert.strictEqual(await p.locator('.lp-tk').count(), 1, 'the sample ticket'); assert.strictEqual(await p.locator('.lp-steps li').count(), 4); assert.strictEqual(await p.locator('.lp-faq details').count(), 5);
     assert.ok(await p.$eval('.home0-tags', e => e.scrollWidth <= e.clientWidth), 'the lines under the button do not run over the side'); { const tg = await p.innerText('.home0-tags'); assert.ok(tg.includes('LINEでログインすると、精算のお知らせが届きます') && !/いりません|要りません|不要/.test(tg), 'it does not say that login is not needed (v210): ' + tg); }
     assert.ok(await p.$eval('.home0', e => e.scrollWidth <= e.clientWidth + 1), 'nothing runs sideways');
-    for (const n of ['save', 'exp', 'settle']) assert.ok(await p.$eval('.lp-stage img[src$="/' + n + '.png"]', i => { i.loading = 'eager'; return i.complete || new Promise(r => { i.onload = () => r(i.naturalWidth > 0); i.onerror = () => r(false); }); }), 'the picture ' + n + ' loads');
+    for (const n of ['save', 'exp', 'settle']) assert.ok(await p.$eval('.lp-stage img[src$="/' + n + '.webp"]', i => { i.loading = 'eager'; return i.complete || new Promise(r => { i.onload = () => r(i.naturalWidth > 0); i.onerror = () => r(false); }); }), 'the picture ' + n + ' loads');
     assert.strictEqual(await p.locator('.fab').count(), 0, 'no floating button on the first page');
     assert.ok(await p.$eval('.home0-line', () => false).catch(() => true), 'no LINE login row without the server'); assert.strictEqual(await p.locator('.lineg.hd').count(), 0, 'no LINE login button at the top without the server'); }
   // an empty form: every missing field shows its own frame and line at once (not one at a time), and the keyboard does not open by itself
@@ -676,6 +676,11 @@ try {
     await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip'); await q.click('.trip'); await q.waitForSelector('.nav'); await q.evaluate(() => { saveFailed = true; render(); }); await q.waitForSelector('.savewarn');
     for (const a of ['home', 'theme-open']){ const hit = await q.evaluate(a => { const e = document.querySelector('[data-a=' + a + ']').getBoundingClientRect(), t = document.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2); return t && t.closest('[data-a]') && t.closest('[data-a]').dataset.a; }, a); assert.strictEqual(hit, a, 'the warning does not eat the tap on ' + a); }
     await c21.close(); }
+
+  // the first page's five screen pictures are lossless WebP (168KB, was 427KB as PNG): every one decodes
+  { const c22 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c22.newPage(); await q.goto('http://localhost:8797/'); await q.waitForSelector('.lp-shot img', { state: 'attached' });
+    const n = await q.evaluate(async () => { const im = [...document.querySelectorAll('.lp-shot img')]; im.forEach(i => { i.loading = 'eager'; }); await Promise.all(im.map(i => i.decode().catch(() => {}))); return im.map(i => [i.getAttribute('src'), i.naturalWidth]); });
+    assert.strictEqual(n.length, 5, 'five pictures'); n.forEach(([src, w]) => { assert.ok(/\.webp$/.test(src) && w === 732, 'decodes: ' + src + ' ' + w); }); await c22.close(); }
 
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
@@ -1495,10 +1500,10 @@ try {
     for (const w of [320, 360, 390, 430]){ await q.setViewportSize({ width: w, height: 844 }); const hl = await q.evaluate(() => { const h = document.querySelector('.lp-h'), fs = parseFloat(getComputedStyle(h).fontSize); return { lines: Math.round(h.getBoundingClientRect().height / (fs * 1.4)), fits: h.scrollWidth <= h.clientWidth + 1, text: h.textContent, fs: Math.round(fs) }; }); assert.ok(hl.lines === 1 && hl.fits && hl.text === '旅のお金を、片づけます。' && hl.fs >= 22, 'the headline is one line at ' + w + 'px: ' + JSON.stringify(hl)); }
     for (const w of [360, 390, 430]){ await q.setViewportSize({ width: w, height: 844 }); const sh = await q.evaluate(() => [...document.querySelectorAll('.lp-hd h2')].map(h => ({ t: h.textContent, one: h.getBoundingClientRect().height < parseFloat(getComputedStyle(h).fontSize) * 1.8, fits: h.scrollWidth <= h.clientWidth + 1 }))); assert.ok(sh.every(x => x.one && x.fits), 'the section headings with a picture stay on one line at ' + w + 'px: ' + JSON.stringify(sh)); }
     await q.setViewportSize({ width: 390, height: 844 });
-    for (const n of ['mission', 'quest']){ await q.locator('.lp-shot img[src*="' + n + '"]').scrollIntoViewIfNeeded(); await q.waitForFunction(n2 => { const i = document.querySelector('.lp-shot img[src*="' + n2 + '"]'); return i && i.complete && i.naturalWidth === 732; }, n, { timeout: 4000 }); assert.ok(fs.existsSync(path.join(dist, 'icons', 'lp', n + '.png')), n + '.png is published'); }
+    for (const n of ['mission', 'quest']){ await q.locator('.lp-shot img[src*="' + n + '"]').scrollIntoViewIfNeeded(); await q.waitForFunction(n2 => { const i = document.querySelector('.lp-shot img[src*="' + n2 + '"]'); return i && i.complete && i.naturalWidth === 732; }, n, { timeout: 4000 }); assert.ok(fs.existsSync(path.join(dist, 'icons', 'lp', n + '.webp')), n + '.webp is published'); }
     assert.ok((await q.innerText('.lp-faq')).includes('道のりやたびまるの成長は、友だちにも見えますか'), 'a question about what friends can see');
     assert.ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on the first page'); assert.strictEqual(await q.locator('[data-a=new]').count(), 1, 'still one make-a-trip button');
-    assert.ok(/mission\.png/.test(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')) && /quest\.png/.test(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')), 'the service worker keeps the two pictures for offline');
+    assert.ok(/mission\.webp/.test(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')) && /quest\.webp/.test(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')), 'the service worker keeps the two pictures for offline');
     assert.deepStrictEqual(qerrs, []); await c.close(); }
 
   // 画面の幅ごとの、ズレ（v206。実機の画面で見つかった）: 3つのタブの文字は、ボタンの中央・日ごとの丸は左から並ぶ・シートは、どの幅でも横にはみ出さない（スタンプの一覧は、320〜375pxで、はみ出していた）
