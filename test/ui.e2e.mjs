@@ -671,6 +671,12 @@ try {
       assert.strictEqual((await q.innerText('.sheet')).includes('交通・宿泊の記録が0件です。合っていますか？'), want, 'check note for ' + cat);
       const fit = await q.evaluate(() => { const sb = document.querySelector('.sheet-body'); return sb.scrollHeight - sb.clientHeight; }); assert.ok(fit <= 1, 'sheet fits: ' + fit); await q.close(); } await c20.close(); }
 
+  // a failed save lays its warning over the header: the back and theme buttons under it still take the tap
+  { const c21 = await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c21.newPage(); await q.addInitScript(() => { const d = new Date(), ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); localStorage.setItem('tabiwari.noinstall', '1'); localStorage.setItem('tabiwari.v1', JSON.stringify({ trips: [{ id: 't1', name: '箱根', start: ds, end: ds, budget: 50000, members: [{ id: 'a', name: 'あおい', pos: 0 }, { id: 'b', name: 'けんた', pos: 1 }], paid: {}, savings: {}, expenses: [{ id: 'e1', title: '夕食', amount: 3000, payer: 'a', cat: 'food', date: ds, split: ['a', 'b'] }] }] })); });
+    await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip'); await q.click('.trip'); await q.waitForSelector('.nav'); await q.evaluate(() => { saveFailed = true; render(); }); await q.waitForSelector('.savewarn');
+    for (const a of ['home', 'theme-open']){ const hit = await q.evaluate(a => { const e = document.querySelector('[data-a=' + a + ']').getBoundingClientRect(), t = document.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2); return t && t.closest('[data-a]') && t.closest('[data-a]').dataset.a; }, a); assert.strictEqual(hit, a, 'the warning does not eat the tap on ' + a); }
+    await c21.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
