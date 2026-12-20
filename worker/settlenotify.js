@@ -48,7 +48,7 @@ export async function notifyReport(env, userId) {
   const u = await env.DB.prepare('SELECT friend_flag, settle_notif FROM users WHERE id = ?1').bind(userId).first();
   const links = (await env.DB.prepare('SELECT t.name AS trip, m.name AS me FROM member_links l JOIN trips t ON t.id = l.trip_id LEFT JOIN members m ON m.trip_id = l.trip_id AND m.id = l.member_id WHERE l.user_id = ?1 ORDER BY t.name LIMIT 8').bind(userId).all()).results || [];
   const lp = await env.DB.prepare("SELECT v FROM meta WHERE k = 'last_line_push'").first(); let last = null; try { last = lp ? JSON.parse(lp.v) : null; } catch (e) { /* ignore */ }
-  return { last, friend: !!u && u.friend_flag === 1, settle: !u || u.settle_notif !== 0, oa: !!env.LINE_OA_ACCESS_TOKEN, links: links.map(x => ({ trip: x.trip, me: x.me || '' })) };
+  return { last, paused: await linePaused(env), friend: !!u && u.friend_flag === 1, settle: !u || u.settle_notif !== 0, oa: !!env.LINE_OA_ACCESS_TOKEN, links: links.map(x => ({ trip: x.trip, me: x.me || '' })) };
 }
 
 /* The last answer of the official account's push API (the status number and the time only), so "why did no LINE message arrive" can be answered from the app. */
@@ -56,13 +56,23 @@ async function noteLinePush(env, status) {
   try { await env.DB.prepare("INSERT OR REPLACE INTO meta(k, v) VALUES ('last_line_push', ?1)").bind(JSON.stringify({ at: Math.floor(Date.now() / 1000), status })).run(); } catch (e) { /* diagnostics only */ }
 }
 
-/* Push from the official account to a friend. 'ok' | 'not_friend' (blocked or never added: stop trying) | 'retry' */
+/* The free plan of the official account has a monthly allowance. When LINE answers 429 "monthly limit", one meta row remembers the (Japan) month and nothing is sent to LINE until the month changes; app notifications are not affected. */
+const jpMonth = (sec = Math.floor(Date.now() / 1000)) => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 7);
+export async function linePaused(env) { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'line_pause'").first(); return !!r && r.v === jpMonth(); } catch (e) { return false; } }
+
+/* Push from the official account to a friend. 'ok' | 'not_friend' (blocked or never added: stop trying) | 'paused' (this month's allowance is used up) | 'retry' */
 export async function linePush(env, to, text, retryKey) {
   try {
+    if (await linePaused(env)) return 'paused';
     const r = await fetch(lineApi(env) + '/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + env.LINE_OA_ACCESS_TOKEN, 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey },
       body: JSON.stringify({ to, messages: [{ type: 'text', text }] }) });
     await noteLinePush(env, r.status);
     if (r.ok || r.status === 409) return 'ok';   // 409: this retry key was already accepted
+    if (r.status === 429) {
+      let msg = ''; try { msg = String((await r.json()).message || ''); } catch (e) { /* no body */ }
+      if (/monthly limit/i.test(msg)) { try { await env.DB.prepare("INSERT INTO meta(k, v) VALUES ('line_pause', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(jpMonth()).run(); } catch (e) { /* the next push asks LINE again */ } return 'paused'; }
+      return 'retry';   // a passing rate limit: try again later
+    }
     return r.status === 400 || r.status === 403 ? 'not_friend' : 'retry';
   } catch (e) { await noteLinePush(env, 0); return 'retry'; }
 }
