@@ -212,7 +212,7 @@ html,body{overscroll-behavior-x:none}
 .home0 .legal{margin-top:12px}
 /* a wide screen (a computer: 1000px and up): the first page opens out. Two columns in the hero, the three moments and the three plays side by side, the detail pairs in two columns. A phone is untouched. */
 @media (min-width:1000px) and (min-height:600px){
-  #app.nonav{max-width:1120px}
+  #app.nonav:has(>.home0>.lp-hero){max-width:1120px}   /* only the first page: the form for a new trip and the list of trips keep their own width */
   .home0{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-content:start;align-items:start}
   .home0>*{grid-column:1/-1}
   .home0>.lp-sec:nth-child(5),.home0>.lp-sec:nth-child(7){grid-column:1}.home0>.lp-sec:nth-child(6),.home0>.lp-sec:nth-child(8){grid-column:2}
