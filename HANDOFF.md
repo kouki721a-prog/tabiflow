@@ -8,7 +8,7 @@
 - 公開URL: **https://tabiflow.app**（独自ドメイン。`workers.dev` は停止済み。`wrangler.jsonc` の `workers_dev: false` を消すと復活するので消さない）
 - リポジトリ: `kouki721a-prog/tabiflow`。**`main` にマージすると、Cloudflare が自動でビルド（`npm run build`）して公開する**
 - 公開中の版の確認: `https://tabiflow.app/sw.js` の `VERSION`。**2026-12-08（PR #205）から、ビルドがファイル内容のハッシュで自動付与する**（例: `tabiwari-6aba13ccb0ac`。キャッシュ名は実物が `tabiwari-` のまま。設定の「版」の表示は運営者だけ）。手で上げる必要はないし、上げてはいけない（`sw.js` の値はビルドで置き換わる）
-- 構成: 素の HTML/CSS/JS（フレームワークなし）。本体は `index.html` 単一ファイル、同期は `sync.js` / `share.js`、サーバーは `worker/`（Cloudflare Worker + D1）、毎時 cron で通知判定
+- 構成: 素の HTML/CSS/JS（フレームワークなし）。本体は `index.html`（骨組み・メタ）+ `app.css`（見た目）+ `app.js`（動き。LOGICブロックはここ）の3ファイル（#250で分割）、同期は `sync.js` / `share.js`、サーバーは `worker/`（Cloudflare Worker + D1）、毎時 cron で通知判定
 - Cloudflare 側の設定（コードには入っていない）:
   - シークレット: `LINE_CHANNEL_ID`、`LINE_CHANNEL_SECRET`、`AUTH_SECRET`、`LINE_OA_ACCESS_TOKEN`、`ADMIN_TOKEN`。**`AUTH_SECRET` は変えてはいけない**（変えると保存済みのバックアップが読めなくなる）
   - D1 データベース `tabiwari`。テーブルは最初のアクセスで自動作成（マイグレーションは `worker/index.js` の SCHEMA / ALTERS）
@@ -37,7 +37,7 @@
 - シークレットはチャットに貼らない（見えてしまったら再発行）
 - テストを本番データに対して実行しない。`/api/_test/*` は `TEST_HOOKS=1` のときだけ有効で、本番には設定しない
 
-## 直近の主な変更（2026-12-08〜12-15、PR #205〜#249）
+## 直近の主な変更（2026-12-08〜12-15、PR #205〜#250）
 
 - 共有の旅行の削除はゴミ箱方式（#207）。紹介ページはホーム画面への追加を最初に出し、はじめ方の文言をフォームに合わせた（#208〜#212）。改善・機能探索のレポートは `docs/explore-report-2026-12-14.md`（#214）
 - 参加画面（招待を開いたとき）は、メンバー選びを折りたたんで1画面に収めた（#214）。旅行の設定シートは 375×667 でも1画面に収まる（#215）

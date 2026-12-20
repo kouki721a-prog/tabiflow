@@ -1,7 +1,7 @@
-/* The server's copy of the split logic (worker/split.js) must give exactly the same shares as the app (index.html, LOGIC block). */
+/* The server's copy of the split logic (worker/split.js) must give exactly the same shares as the app (app.js, LOGIC block). */
 import fs from 'fs'; import assert from 'assert'; import { fileURLToPath } from 'url'; import path from 'path';
 import { splitShares as server } from '../worker/split.js';
-const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app.js'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
 const app = new Function(m[1] + '; return splitShares;')();
 let n = 0;
