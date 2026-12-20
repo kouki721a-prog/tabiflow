@@ -27,7 +27,7 @@ export function startFakeLine(port = 9911, { clientId = 'test-channel', clientSe
     if (url.pathname === '/v2/bot/message/push' && req.method === 'POST') {
       let d = ''; req.on('data', c => d += c); await new Promise(r => req.on('end', r));
       if (req.headers.authorization !== 'Bearer oa-test-token') return json(res, 401, {});
-      const b = JSON.parse(d); pushes.push({ to: b.to, text: b.messages[0].text, retryKey: req.headers['x-line-retry-key'] }); return json(res, pushStatus, {});
+      const b = JSON.parse(d); pushes.push({ to: b.to, text: b.messages[0].text, retryKey: req.headers['x-line-retry-key'] }); return json(res, pushStatus, pushStatus === 429 ? { message: 'You have reached your monthly limit.' } : {});
     }
     if (url.pathname === '/oauth2/v2.1/verify' && req.method === 'POST') {
       const b = await body(req), code = (b.get('id_token') || '').replace('idt:', ''), c = codes[code];

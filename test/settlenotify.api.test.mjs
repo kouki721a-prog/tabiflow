@@ -209,5 +209,13 @@ try {
   await run('2026-12-01T12:30:00+09:00'); assert.strictEqual(take(dV).filter(m => m.title === '積立のお知らせ').length, 0, 'switched off: nothing');
   const cU = await login('U-su', 'つながない'), dU = newSub('sv-u'); await j('/api/push/subscribe', { cookie: cU, method: 'POST', body: { endpoint: dU.endpoint, keys: dU.keys } }); await backupShared(cU, T4, '箱根', '2026-12-08', '2026-12-09');
   await run('2026-12-01T13:30:00+09:00'); assert.strictEqual(take(dU).filter(m => m.title === '積立のお知らせ').length, 0, 'not linked to a member: we do not know whose saving it is');
+  // the monthly allowance of the official account is used up (LINE answers 429): one attempt, then nothing is sent to LINE until next month; the diagnosis says so
+  { line.setFriend('U-q', true); await login('U-q', 'わるＱ'); line.setPushStatus(429); const n0 = line.pushes.length;
+    await ops(T3, [{ kind: 'insert', table: 'settlements', rows: [{ id: 'z1', n: 1, at: '2026-12-10', total: 100, transfers: [{ from: 'q', to: 'p', amount: 111 }] }] }]); await wait(900);
+    assert.strictEqual(line.pushes.length, n0 + 1, 'one attempt reached LINE');
+    await ops(T3, [{ kind: 'insert', table: 'settlements', rows: [{ id: 'z2', n: 2, at: '2026-12-11', total: 100, transfers: [{ from: 'q', to: 'p', amount: 222 }] }] }]); await wait(900);
+    line.setPushStatus(200); await ops(T3, [{ kind: 'insert', table: 'settlements', rows: [{ id: 'z3', n: 3, at: '2026-12-12', total: 100, transfers: [{ from: 'q', to: 'p', amount: 333 }] }] }]); await wait(900);
+    assert.strictEqual(line.pushes.length, n0 + 1, 'paused for the month: LINE is not asked again');
+    const dg = (await j('/api/push/diagnose', { cookie: cQ, method: 'POST', body: {} })).data.notify; assert.strictEqual(dg.paused, true, 'the diagnosis knows'); }
   console.log('official account push tests passed');
 } finally { srv.stop(); line.stop(); pushSrv.close(); }
