@@ -233,6 +233,13 @@ html,body{overscroll-behavior-x:none}
   .home1 .hlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;padding-top:10px}
   .home1 .hlist>.trip{margin-top:0}.home1 .hlist>:not(.trip){grid-column:1/-1}
 }
+/* the form for a new trip on a wide screen: the fields on the left, the ticket that fills in as you type stays in view on the right */
+@media (min-width:1000px) and (min-height:600px){
+  #app:has(.live-tk){max-width:1120px}
+  .scroll:has(>.live-tk){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-content:start;align-items:start}
+  .scroll>:not(.live-tk){grid-column:1}.scroll>.live-tk{grid-column:2;grid-row:1/span 30;position:sticky;top:8px;margin-top:6px}
+  #app:has(.live-tk) .cta{max-width:calc(50% - 28px)}
+}
 .jline{margin-top:12px}.jben{list-style:none;margin:8px 0 2px;padding:0;display:flex;flex-direction:column;gap:5px}.jben li{display:flex;gap:8px;align-items:flex-start;font-size:calc(13px*var(--ts));line-height:1.5}.jben b{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--good);color:#fff;font-size:11px;display:grid;place-items:center}.jor{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:calc(12px*var(--ts));color:var(--sub)}.jor:before,.jor:after{content:"";flex:1;border-top:1.5px dashed var(--dash)}   /* v207: LINE login on the invitation sheet */
 .lineg.sm{height:36px;font-size:calc(14px*var(--ts))}.lineg.sm img{width:36px;height:36px}.lineg.sm span{padding:0 26px}
 .empty b{display:block;color:var(--ink);font-size:calc(17px*var(--ts));margin-bottom:6px}
