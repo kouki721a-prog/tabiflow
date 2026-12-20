@@ -227,6 +227,12 @@ html,body{overscroll-behavior-x:none}
   .lp-plain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}.lp-play{margin-bottom:0}.lp-maru{align-self:center}
   .home0-cta{max-width:420px;margin:0 auto;background:none}
 }
+/* the list of trips on a wide screen: the page opens out and the tickets sit two to a row (the join / invite buttons span the row) */
+@media (min-width:1000px) and (min-height:600px){
+  #app:has(>.home1){max-width:1120px}
+  .home1 .hlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;padding-top:10px}
+  .home1 .hlist>.trip{margin-top:0}.home1 .hlist>:not(.trip){grid-column:1/-1}
+}
 .jline{margin-top:12px}.jben{list-style:none;margin:8px 0 2px;padding:0;display:flex;flex-direction:column;gap:5px}.jben li{display:flex;gap:8px;align-items:flex-start;font-size:calc(13px*var(--ts));line-height:1.5}.jben b{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--good);color:#fff;font-size:11px;display:grid;place-items:center}.jor{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:calc(12px*var(--ts));color:var(--sub)}.jor:before,.jor:after{content:"";flex:1;border-top:1.5px dashed var(--dash)}   /* v207: LINE login on the invitation sheet */
 .lineg.sm{height:36px;font-size:calc(14px*var(--ts))}.lineg.sm img{width:36px;height:36px}.lineg.sm span{padding:0 26px}
 .empty b{display:block;color:var(--ink);font-size:calc(17px*var(--ts));margin-bottom:6px}
