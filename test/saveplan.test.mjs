@@ -1,7 +1,7 @@
-/* The server's copy of the savings plan (worker/saveplan.js) must give exactly what the app shows (index.html, LOGIC block: savePlanOf). */
+/* The server's copy of the savings plan (worker/saveplan.js) must give exactly what the app shows (app.js, LOGIC block: savePlanOf). */
 import fs from 'fs'; import assert from 'assert'; import { fileURLToPath } from 'url'; import path from 'path';
 import { savePlanOf as server } from '../worker/saveplan.js';
-const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app.js'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
 const app = new Function(m[1] + '; return savePlanOf;')();
 const add = (s, n) => { const p = s.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.toISOString().slice(0, 10); };
