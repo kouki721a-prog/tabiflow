@@ -3315,6 +3315,14 @@ document.addEventListener('input', e => {
 });
 
 /* v198: the ticket field that matches the input being typed in is underlined (in yellow) */
+// a keyboard on a computer: Esc closes the sheet that is open; Enter in the amount box saves, and Enter in a field of the new-trip form makes the trip (the same buttons a tap would press)
+document.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+  if (e.key === 'Escape'){ const x = document.querySelector('.sheet [data-a=close-sheet]'); if (ui.sheet && x){ e.preventDefault(); x.click(); } return; }
+  if (e.key !== 'Enter' || e.shiftKey || !e.target || e.target.tagName !== 'INPUT') return;
+  const go = e.target.id === 'f-amount' ? document.querySelector('.sheet [data-a=save-exp]') : (e.target.hasAttribute('data-draft') && !ui.sheet ? document.querySelector('.cta [data-a=save-trip]') : null);
+  if (go && !go.disabled){ e.preventDefault(); go.click(); }
+});
 document.addEventListener('focusin', e => { const box = document.getElementById('live-tk'); if (!box) return; const k = { 'd-name': 'name', 'd-start': 'dates', 'd-end': 'dates', 'd-budget': 'budget' }[e.target.id]; if (k) box.setAttribute('data-focus', k); else box.removeAttribute('data-focus'); });
 document.addEventListener('focusout', () => { const box = document.getElementById('live-tk'); if (box) box.removeAttribute('data-focus'); });
 document.addEventListener('change', e => {
