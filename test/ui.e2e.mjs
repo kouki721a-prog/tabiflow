@@ -732,6 +732,12 @@ try {
     for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]){ const m = await mk(w, h); assert.ok(m.over <= 0 && m.app <= 1121, w + ': new form fits (' + m.app + ')'); assert.ok(m.tk[0] > m.nm[1] && m.tk[1] < m.nm[2] + 5, w + ': the ticket sits right of the fields, at the top'); }
     { const m = await mk(390, 844); assert.ok(m.over <= 0 && m.tk[1] < m.nm[2] && m.tk[0] <= m.nm[0] + 1, 'a phone: ticket above the fields, one column'); } }
 
+  // the trip screen on a computer's wide screen is as wide as the home list (1120px); a narrower window keeps its own width
+  { const mk = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/api/me', r => r.fulfill({ json: { login: false, user: null, push: null } })); await q.addInitScript(() => { const ms = [{ id: 'a', name: 'あおい', pos: 0 }, { id: 'b', name: 'けんた', pos: 1 }], t = new Date(), d = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); localStorage.setItem('tabiwari.noinstall', '1'); localStorage.setItem('tabiwari.v1', JSON.stringify({ trips: [{ id: 't1', name: '箱根', start: d, end: d, budget: 80000, members: ms, paid: {}, savings: {}, expenses: [] }] })); });
+      await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip'); await q.click('.trip'); await q.waitForTimeout(400); const m = await q.evaluate(() => ({ app: document.getElementById('app').getBoundingClientRect().width, over: document.documentElement.scrollWidth - innerWidth })); await c.close(); return m; };
+    for (const [w, h] of [[1440, 900], [1280, 720]]){ const m = await mk(w, h); assert.ok(m.over <= 0 && m.app === 1120, w + ': trip screen is 1120 wide (' + m.app + ')'); }
+    { const m = await mk(900, 700); assert.ok(m.over <= 0 && m.app === 900, 'a narrower window: ' + m.app); } }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
