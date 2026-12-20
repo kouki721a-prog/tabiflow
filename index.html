@@ -210,6 +210,23 @@ html,body{overscroll-behavior-x:none}
 .home0-line{display:flex;flex-direction:column;gap:6px;padding:0 2px}
 .home0-line .sub{text-align:center}
 .home0 .legal{margin-top:12px}
+/* a wide screen (a computer: 1000px and up): the first page opens out. Two columns in the hero, the three moments and the three plays side by side, the detail pairs in two columns. A phone is untouched. */
+@media (min-width:1000px) and (min-height:600px){
+  #app.nonav{max-width:1120px}
+  .home0{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-content:start;align-items:start}
+  .home0>*{grid-column:1/-1}
+  .home0>.lp-sec:nth-child(5),.home0>.lp-sec:nth-child(7){grid-column:1}.home0>.lp-sec:nth-child(6),.home0>.lp-sec:nth-child(8){grid-column:2}
+  .home0 .lp-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-items:start;padding-top:40px}
+  .home0 .lp-hero>.lp-h{grid-column:1;grid-row:1;font-size:min(calc(42px*var(--ts)),3.9vw);margin:36px 0 14px}
+  .home0 .lp-hero>.lp-lead{grid-column:1;grid-row:2;display:block;font-size:calc(17px*var(--ts));line-height:1.9;margin:0 0 18px}
+  .home0 .lp-hero>.home0-tags{grid-column:1;grid-row:3;font-size:calc(13.5px*var(--ts));margin:0}
+  .home0 .lp-hero>.lp-tk{grid-column:2;grid-row:1/4;margin:20px 0 0}
+  .home0 .lp-hero>.lp-hint{grid-column:2;grid-row:4}.home0 .lp-hero>.btn.line{grid-column:2;grid-row:5}
+  .lp-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-left:0;margin-top:20px}.lp-rail:before{display:none}
+  .lp-stage{margin-bottom:0}.lp-stage .n{position:static;left:auto;margin-bottom:6px}
+  .lp-plain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}.lp-play{margin-bottom:0}.lp-maru{align-self:center}
+  .home0-cta{max-width:420px;margin:0 auto;background:none}
+}
 .jline{margin-top:12px}.jben{list-style:none;margin:8px 0 2px;padding:0;display:flex;flex-direction:column;gap:5px}.jben li{display:flex;gap:8px;align-items:flex-start;font-size:calc(13px*var(--ts));line-height:1.5}.jben b{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--good);color:#fff;font-size:11px;display:grid;place-items:center}.jor{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:calc(12px*var(--ts));color:var(--sub)}.jor:before,.jor:after{content:"";flex:1;border-top:1.5px dashed var(--dash)}   /* v207: LINE login on the invitation sheet */
 .lineg.sm{height:36px;font-size:calc(14px*var(--ts))}.lineg.sm img{width:36px;height:36px}.lineg.sm span{padding:0 26px}
 .empty b{display:block;color:var(--ink);font-size:calc(17px*var(--ts));margin-bottom:6px}
