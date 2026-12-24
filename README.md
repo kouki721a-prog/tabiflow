@@ -3,7 +3,7 @@
 友人・カップルの国内旅行向けの、お金のアプリ（PWA）。
 出発前の積立 → 旅行中の1日の目安 → 旅行後の精算を、ひとつにつなぎます。
 
-- 公開URL: https://tabiflow.app（今回の整理では接続できず、未確認）
+- 公開URL: https://tabiflow.app （今回の整理では接続できず、未確認）
 - 状態: 運用中（[HANDOFF.md](HANDOFF.md) の記載）
 - 最初に開くファイル: [`HANDOFF.md`](HANDOFF.md) — 現在の状態と決まりごと
 
