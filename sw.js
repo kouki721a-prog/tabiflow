@@ -1,6 +1,6 @@
 /* Offline cache for the app shell. VERSION is stamped by scripts/build.js from the cached files' contents (never bump it by hand). API calls are never cached. */
 const VERSION = 'tabiwari-dev';   // replaced in dist/ by the build
-const FILES = ['./', './index.html', './app.css', './app.js', './config.js', './sync.js', './share.js', './line.js', './manifest.json',
+const FILES = ['./', './index.html', './config.js', './sync.js', './share.js', './line.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/line-login-icon.png'];
 const OPTIONAL = ['./icons/lp/save.webp', './icons/lp/exp.webp', './icons/lp/settle.webp', './icons/lp/mission.webp', './icons/lp/quest.webp', './terms.html', './privacy.html', './legal.css'];   // optional: a missing one must not break the install
 self.addEventListener('install', e => {
