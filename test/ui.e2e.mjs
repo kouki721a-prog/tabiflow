@@ -746,6 +746,11 @@ try {
     await q.click('.nav [data-a=add-exp]'); await q.waitForSelector('#f-amount'); await q.fill('#f-amount', '1200'); await q.press('#f-amount', 'Enter'); await q.waitForFunction(() => state.trips[0].expenses.length === 1); assert.strictEqual(await q.evaluate(() => state.trips[0].expenses[0].amount), 1200, 'Enter in the amount saves it');
     await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip'); await q.click('[data-a=new]'); await q.waitForSelector('#d-name'); await q.fill('#d-name', '京都'); await q.fill('#d-budget', '50000'); await q.fill('#d-me', 'あおい').catch(() => {}); await q.press('#d-name', 'Enter'); await q.waitForFunction(() => state.trips.length === 2, null, { timeout: 4000 }); await c.close(); }
 
+  // the operator's own device stops counting itself (once); the switch can turn it back on and it stays
+  { const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/api/me', r => r.fulfill({ json: { login: true, user: { name: '運営', admin: true, settle: true }, push: null } })); await q.route('**/api/backup**', r => r.fulfill({ json: { items: [] } })); await q.addInitScript(() => localStorage.setItem('tabiwari.noinstall', '1'));
+    await q.goto('http://localhost:8797/'); await q.waitForFunction(() => localStorage.getItem('tabiwari.nocount') === '1', null, { timeout: 4000 }); assert.strictEqual(await q.evaluate(() => countOn()), false, 'the operator is not counted');
+    await q.evaluate(() => { lsSet('tabiwari.nocount', null); }); await q.reload(); await q.waitForTimeout(800); assert.strictEqual(await q.evaluate(() => localStorage.getItem('tabiwari.nocount')), null, 'turned back on: it is not switched off again'); await c.close(); }
+
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.goto('http://localhost:8797/'); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForFunction(() => navigator.serviceWorker.controller || true);
