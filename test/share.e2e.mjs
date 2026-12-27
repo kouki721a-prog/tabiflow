@@ -68,6 +68,7 @@ try {
   await A.p.locator('[data-a=edit-exp]', { hasText: 'おみやげ代' }).click(); await A.p.waitForSelector('.elog'); { const t = await A.p.innerText('.elog'); assert.ok(t.includes('けんたが') && t.includes('記録'), 'A sees who recorded it: ' + t); } await A.p.click('[data-a=close-sheet]');
   // pull down at the top of the list: the arrow shows, and the other person's new record comes in
   await addExpense(Bp.p, 300, 'ひっぱり代');
+  await Bp.p.waitForFunction(() => { const t = state.trips.find(x => x.share); return !shareBusy[t.id] && !Sync.diff(t.share.snap, Sync.flatten([t])).length; }, null, { timeout: 9000 });   // B's record has reached the server (the notice comes before that): otherwise A may pull too early
   { const shown = await A.p.evaluate(() => { const el = document.querySelector('.scroll .item') || document.querySelector('.scroll'), mk = y => new Touch({ identifier: 4, target: el, clientX: 200, clientY: y }), fire = (type, y) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [mk(y)], changedTouches: [mk(y)] })); fire('touchstart', 200); fire('touchmove', 230); fire('touchmove', 300); const s = !!document.getElementById('ptr'); fire('touchend', 300); return s; });
     assert.ok(shown, 'the pull arrow shows'); await see(A.p, 'ひっぱり代'); await A.p.waitForFunction(() => !document.getElementById('ptr'), null, { timeout: 4000 }); }
   await Bp.p.click('[data-a=toggle-round]');   // settled expenses are folded by round
