@@ -607,6 +607,17 @@ function nextStation(saved, budget){
   }
   return null;
 }
+/* the confirmed rounds that still have a transfer nobody has marked as paid, oldest first: [{ st, n, left: [transfer] }] */
+function owedRounds(trip){
+  return (trip.settlements || []).map((st, i) => ({ st: st, n: i + 1, left: (st.transfers || []).filter(p => !(trip.paid || {})[payKey(i + 1, p)]) })).filter(x => x.left.length > 0);
+}
+/* the day somebody comes back, after they moved the day they leave: the same number of nights. A return day they chose themselves is only moved when it would fall before the departure. */
+function shiftEnd(oldStart, oldEnd, start, chosen){
+  if (!start || !oldEnd) return oldEnd;
+  if (chosen && oldEnd >= start) return oldEnd;
+  const nights = oldStart && oldEnd >= oldStart ? dayDiff(oldStart, oldEnd) : 1, p = start.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + nights), z = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+}
 /* ===== LOGIC_END ===== */
 
 const CATS = [['transport','交','交通',214],['stay','宿','宿泊',262],['food','食','食事',30],['sight','遊','観光',158],['gift','土','お土産',332],['other','他','その他',200]];
@@ -1103,7 +1114,7 @@ function render(){
   if (curT && curT.share && curT.share.deleted) html += '<div class="savewarn" role="alert">この旅行は削除されました。' + (curT.share.deleted.purgeAt ? 'あと' + Math.max(1, Math.ceil((curT.share.deleted.purgeAt - Date.now()) / 86400000)) + '日は元に戻せます。' : '') + '<button data-a="restore-trip">元に戻す</button><button data-a="keep-local">この端末だけに残す</button></div>';
   const depth = { home: 0, new: 1, trip: 1 }, key = ui.view === 'trip' && !trip() ? 'home' : ui.view, dv = lastView === null ? 0 : (depth[key] - depth[lastView]) || (key !== lastView ? 1 : 0);   // forward (+) / back (-) between screens
   const skipGo = ui.noGo; ui.noGo = false;   // a swipe back has already slid the screen away
-  lastView = key;
+  lastView = key; if (dv && ui.maruOff) ui.maruOff();   // what たびまる says belongs to the screen it was said on
   app.className = ui.view === 'trip' && trip() ? 'fit' : ui.view === 'new' ? 'fit nonav' : (ui.view === 'home' && !state.trips.length) ? 'fit nonav' : '';
   if (ui.view === 'trip' && trip()) app.dataset.trip = themeOf(trip()); else delete app.dataset.trip;
   if (dv && !skipGo) app.className += (app.className ? ' ' : '') + (dv > 0 ? 'go-f' : 'go-b');
@@ -1171,7 +1182,8 @@ const OA_URL = 'https://line.me/R/ti/p/%40896znnha';   // official account 「Ta
 /* ---- trip recap image: drawn on a canvas on this device (nothing is uploaded) ---- */
 const RECAP_FONT = '-apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif';
 const RECAP_SITE = 'tabiflow.app';   // the public address printed small at the bottom of the picture
-function recapCanvas(d, icon){
+const RECAP_BG = { sea: '#0e3b5c', mountain: '#1b4637', sunset: '#5c2f35', sakura: '#5b3358', snow: '#2d3b57' };   // the same five colours as the trip card (light look), whatever the phone's theme is
+function recapCanvas(d, icon, theme){
   // A paper receipt on navy, 1080x1920 (9:16: a full screen for Instagram stories and the like). Same numbers as the screen (recapData).
   const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const NAVY = '#0f2742', INK = '#0e2238';
@@ -1183,7 +1195,9 @@ function recapCanvas(d, icon){
   const fit = (t, weight, px, max, min) => { font(weight, px); while (w(t) > max && px > min){ px -= 4; font(weight, px); } return px; };
   const wrap = (t, weight, px, max, maxLines) => { font(weight, px); let lines = [], cur = ''; Array.from(t).forEach(ch => { if (w(cur + ch) > max && cur){ lines.push(cur); cur = ch; } else cur += ch; }); lines.push(cur); if (lines.length > maxLines){ lines = lines.slice(0, maxLines); lines[maxLines - 1] = Array.from(lines[maxLines - 1]).slice(0, -1).join('') + '…'; } return lines; };
   const catName = k => (CAT[k.id] || CAT.other)[2];
-  g.fillStyle = NAVY; g.fillRect(0, 0, W, H);
+  const bg = RECAP_BG[theme] || NAVY; g.fillStyle = bg; g.fillRect(0, 0, W, H);   // the trip's own colour, with its line drawing large and faint behind the receipt
+  if (THEME_ART[theme]){ const art = new Path2D((/ d="([^"]+)"/.exec(THEME_ART[theme]) || [])[1] || ''); if (theme === 'sakura') for (let k = 0; k < 5; k++){ const a = k * Math.PI * 2 / 5, x = 14 + 6.5 * Math.sin(a), y = 14 - 6.5 * Math.cos(a); art.moveTo(x + 4.6 * Math.sin(a), y - 4.6 * Math.cos(a)); art.ellipse(x, y, 3, 4.6, a, -Math.PI / 2, Math.PI * 1.5); }   // five petals (the drawing on the card is made of ellipses, not of one path)
+    const put = (x, y, k, r) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(k, k); g.translate(-14, -14); g.strokeStyle = 'rgba(255,253,245,.16)'; g.lineWidth = 1.1; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(art); g.restore(); }; put(890, 150, 17, .12); put(170, 1780, 17, -.1); }
   const RX = 110, RW = W - 220, P = 60, IN = RX + P, IW = RW - P * 2, ROW = 64, cats = d.cats.slice(0, 5), lines = wrap(d.name, 700, 58, IW, 2);
   const stp = d.stamps || [], SH = stp.length ? (d.quest ? 236 : 150) : 0, body = SH + 96 + 52 + 74 + (lines.length - 1) * 68 + 54 + 44 + 62 + cats.length * ROW + 28 + 70 + 70 + ROW + ROW + 26 + 62 + ROW + 34 + ROW + 22 + 58 + 40 + 96 + 70 + 70 - 235 + 52;
   const top = Math.round((H - body) / 2), n = Math.round(RW / 22), st = RW / n, sc = Math.min(1.16, 1500 / (body + 28));   // a short receipt is enlarged a little so it fills the screen
@@ -1220,7 +1234,7 @@ function recapCanvas(d, icon){
 async function makeRecap(t){
   const d = recapData(t); if (!d) return null; d.quest = questOf(t, todayStr());
   const icon = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'icons/icon-192.png'; });
-  return new Promise(r => recapCanvas(d, icon).toBlob(r, 'image/png'));
+  return new Promise(r => recapCanvas(d, icon, themeOf(t)).toBlob(r, 'image/png'));
 }
 /* small hand-drawn line pictures (v154): suitcase, train, notebook, map. One yellow accent; strokes follow the text colour, so they work in the dark too. */
 const ILL_OPEN = '<svg class="ill" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
@@ -1291,14 +1305,16 @@ function homeHint(t){
   if (st === '旅行中'){ const dl = dayDiff(today, t.end) + 1; return '今日の目安 ' + yen(Math.max(0, Math.floor(left / dl))); }
   if (st === '準備中'){ const d = dayDiff(today, t.start); return 'あと' + d + '日で出発'; }
   const ss = t.settlements || [], open = openItems(t), has = open.expenses.length > 0 || open.adjustments.length > 0;
-  if (!has) return ss.length ? '精算は済んでいます' : '';
+  if (!has){ const owe = owedRounds(t).reduce((a, x) => a + x.left.length, 0); return owe ? '送金があと' + owe + '件' : ss.length ? '精算は済んでいます' : ''; }
   const pays = settle(roundBalances(t).net); if (!pays.length) return '';
   const n = ss.length + 1, un = pays.filter(p => !t.paid[payKey(n, p)]).length;
   return un ? '精算があと' + un + '件' : '精算を確定しましょう';
 }
+const OWED_DAYS = 30, toConfirm = t => { const open = openItems(t); return (open.expenses.length > 0 || open.adjustments.length > 0) && settle(roundBalances(t).net).length > 0; };
 function settlePending(t){   // an ended trip that still has money to settle: it stays on the home screen
   if (status(t)[0] !== '終了') return false;
-  const open = openItems(t); return (open.expenses.length > 0 || open.adjustments.length > 0) && settle(roundBalances(t).net).length > 0;
+  if (dayDiff(t.end, todayStr()) <= OWED_DAYS && owedRounds(t).length) return true;   // confirmed, but the money has not been sent: still something to do. After a month it moves on by itself (not everybody ticks 「済み」)
+  return toConfirm(t);
 }
 const isPast = t => status(t)[0] === '終了' && !settlePending(t);   // ended and settled: shown on its own page
 function tripCard(t){
@@ -1387,7 +1403,7 @@ function viewNew(){
   let h = '<div class="top"><button class="iconbtn" data-a="home" aria-label="戻る">' + icon('back') + '</button><h1>旅行をつくる</h1></div>';
   h += '<div class="scroll">' + liveTicket(d) + '<label class="lab" for="d-name">旅行の名前</label><input class="field' + bad(d, 'name') + '" id="d-name" type="text" data-draft="name" value="' + esc(d.name) + '" placeholder="例：箱根 紅葉旅行">' + ferr(d, 'name') +
     '<div class="two"><div><label class="lab" for="d-start">出発日</label><input class="field" id="d-start" type="date" data-draft="start" value="' + d.start + '"></div>' +
-    '<div><label class="lab" for="d-end">帰着日</label><input class="field" id="d-end" type="date" data-draft="end" value="' + d.end + '"></div></div>' +
+    '<div><label class="lab" for="d-end">帰着日</label><input class="field' + bad(d, 'end') + '" id="d-end" type="date" data-draft="end" value="' + d.end + '"></div></div>' + ferr(d, 'end') +
     '<label class="lab" for="d-budget">全体の予算（円）</label><input class="field' + bad(d, 'budget') + '" id="d-budget" type="text" inputmode="numeric" data-draft="budget" value="' + esc(d.budget) + '" placeholder="例：50000">' + ferr(d, 'budget') +
     '<div class="chips" style="margin-top:10px">' + [30000, 50000, 100000].map(n => '<button class="chip plain" data-a="preset" data-v="' + n + '">' + n.toLocaleString('ja-JP') + '</button>').join('') + '</div>' +
     (lineName() && !d.editMe && !d.me.trim()
@@ -1421,7 +1437,7 @@ function viewTrip(){
   else if (ui.tab === 'save'){   // savings tab: the card shows the savings themselves (the budget is not what matters before the trip)
     const ssum = t.members.reduce((a, m) => a + (t.savings[m.id] || 0), 0), spct = pctFloor(ssum, t.budget);
     const saveMiss = t.budget - savedOf(t);
-    h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + crewWord(t) + 'の積立</span><div class="t-amount">' + yen(ssum) + '</div></div><div class="t-bar"><i style="width:' + spct + '%"></i></div>' + stnHtml(spct) + (nx => nx ? '<div class="t-sub tnx"><span class="nb">次の節目 ' + nx.pct + '% まで あと ' + yen(nx.miss) + '</span></div>' : '')(nextStation(ssum, t.budget)) + '<div class="t-sub">' + ['予算 ' + yen(t.budget) + ' の ' + spct + '%'].concat(st[0] === '準備中' ? ['出発まで あと' + dayDiff(today, t.start) + '日'] : [], [saveMiss <= 0 ? '目標に届きました' : 'あと ' + yen(saveMiss)]).map(x => '<span class="nb">' + x + '</span>').join('・') + '</div>' + '</div>';
+    h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + crewWord(t) + 'の積立</span><div class="t-amount">' + yen(ssum) + '</div></div><div class="t-bar"><i style="width:' + spct + '%"></i></div>' + stnHtml(spct) + '<div class="t-sub t-two">' + (st[0] === '準備中' ? '<span>出発まで あと' + dayDiff(today, t.start) + '日</span>' : '') + (nx => nx ? '<span class="tnx">次の節目 ' + nx.pct + '% まで あと ' + yen(nx.miss) + '</span>' : '')(nextStation(ssum, t.budget)) + '</div><div class="t-sub t-two"><span>予算 ' + yen(t.budget) + ' の ' + spct + '%</span><span>' + (saveMiss <= 0 ? '目標に届きました' : '目標まで あと ' + yen(saveMiss)) + '</span></div>' + '</div>';
   } else   // settlement tab: one thin line
     h += '<i class="sp"></i><div class="ticket c"><div class="t-row"><span class="t-label">' + lab + '</span>' + amt + '</div>' + bar + '</div>';
   h += '<i class="sp"></i><div class="scroll">' + tabHtml(t, ui.tab) + '</div>';
@@ -1679,16 +1695,6 @@ function tearOff(ticket){
   a.onfinish = a.oncancel = () => ov.remove();
 }
 /* v196: when a round is confirmed, the transfer tickets lift, tilt and slip away to the right, one after another (they have moved into the history). Copies on <body> (like tearOff), so the redraw that follows cannot cut them. Off with "reduce motion". */
-const XFLY_MS = 650;
-function flyXfers(list){
-  list.forEach((x, i) => {
-    const w = document.createElement('div'); w.className = 'list xl xferfly'; w.setAttribute('aria-hidden', 'true'); w.appendChild(x.el); x.el.style.marginTop = '0'; x.el.querySelectorAll('[data-a]').forEach(b => b.removeAttribute('data-a'));
-    Object.assign(w.style, { position: 'fixed', left: x.r.left + 'px', top: x.r.top + 'px', width: x.r.width + 'px', margin: '0', zIndex: '55', pointerEvents: 'none' });
-    document.body.appendChild(w); const away = Math.round(innerWidth - x.r.left + 30);
-    const a = w.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(0,-7px) rotate(-1.5deg)', opacity: 1, offset: .28 }, { transform: 'translate(' + away + 'px,-16px) rotate(7deg)', opacity: .15 }], { duration: XFLY_MS, delay: i * Math.min(90, Math.floor(400 / list.length)), easing: 'cubic-bezier(.4,0,.6,1)', fill: 'backwards' });
-    a.onfinish = a.oncancel = () => w.remove();
-  });
-}
 /* ---- the home screen is opened (v199): the app starts, you come back to it, or you switch its tab. The cards slide in one after another like tickets, each trip's stamp is pressed, the route of a trip under way lights up to today, and "あと20日で出発" counts up. About 1.2 seconds in all. The state is in memory (ui.homeAt), so a redraw in the middle carries on from where it was; "reduce motion": nothing moves. ---- */
 const HOME_MS = 460, HOME_GAP = 140, HOME_TAIL = 760;
 function homeCount(){   // one loop at a time; it looks the cards up again on every frame (a redraw swaps them)
@@ -1935,9 +1941,9 @@ function maruSay(key, line, retry){
   if (seen[key]) return false;
   seen[key] = 1; const ks = Object.keys(seen); ks.slice(0, Math.max(0, ks.length - 200)).forEach(k => delete seen[k]); lsSet(MARU_SEEN, JSON.stringify(seen));
   ui.maruBusy = true;
-  const el = document.createElement('div'); el.className = 'maru'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<span class="maru-face">' + tabimaru(34) + '</span><span class="maru-bubble">' + esc(line) + '</span>';
+  const el = document.createElement('div'); el.className = 'maru' + (document.querySelector('.invbar') ? ' low' : ''); el.setAttribute('aria-live', 'polite'); el.innerHTML = '<span class="maru-face">' + tabimaru(34) + '</span><span class="maru-bubble">' + esc(line) + '</span>';
   document.body.appendChild(el);
-  const done = () => { el.remove(); ui.maruBusy = false; };
+  const done = () => { if (ui.maruOff !== done) return; ui.maruOff = null; el.remove(); ui.maruBusy = false; }; ui.maruOff = done;
   if (calm()){
     const a = el.animate([{ opacity: 0, transform: 'translateX(-26px)' }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, transform: 'none', offset: .88 }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: MARU_MS, easing: 'ease-out' }); a.onfinish = a.oncancel = done;
     el.querySelector('.maru-face').animate([{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-10px) rotate(-8deg)', offset: .3 }, { transform: 'translateY(0) rotate(0)', offset: .55 }, { transform: 'translateY(-5px) rotate(6deg)', offset: .78 }, { transform: 'none' }], { duration: 1000, delay: 320, easing: 'ease-out' });
@@ -2033,8 +2039,10 @@ function tabExp(t){
   if (!t.expenses.length && coach) return routeStrip(t) + welcomeCard(t) + coach + quickForm() + stampBar(t);   // the first-steps card says what to do: the empty-state block waits (so the tab still fits on one page)
   if (!t.expenses.length) return routeStrip(t) + welcomeCard(t) + quickForm() + help + stampBar(t) + '<div class="empty exp0">' + ILL.note.replace('class="ill"', 'class="ill lg"') + '<b>まだ何も記録していません</b><span>最初の一件は、たとえば「夕食 2000円」。</span><button class="btn" data-a="add-exp">支出を記録する</button></div>';
   const done = status(t)[0] === '終了' ? '<div class="install" style="margin-bottom:8px"><div class="grow"><b>旅行おつかれさまでした。</b><div class="sub sm">まとめを、画像にして送れます。</div></div><button class="btn line" data-a="recap" style="font-size:calc(14px*var(--ts));padding:8px 14px">まとめ画像</button></div>' : '';
-  const box = done + (ui.canFind && (ui.qOpen || ui.q) ? '<input class="field" id="q-exp" type="search" enterkeyhint="search" autocomplete="off" aria-label="支出を探す" placeholder="支出を探す（内容・人・金額）" value="' + esc(ui.q) + '" style="margin-top:4px">' : '');
+  const finding = ui.canFind && (ui.qOpen || ui.q);
+  const box = (finding ? '<div class="quick find"><input class="field" id="q-exp" type="search" enterkeyhint="search" autocomplete="off" aria-label="支出を探す" placeholder="支出を探す（内容・人・金額）" value="' + esc(ui.q) + '"><button class="btn line" type="button" data-a="find-toggle">やめる</button></div>' : done);
   const el = expList(t, ui.canFind ? ui.q : '');   // the stamps sit in the first day heading; if there is none (everything settled, a search, a filter) they keep their own row
+  if (finding) return box + '<div id="exp-list">' + el + '</div>';   // looking for something: the results get the whole area (they were below the fold)
   return routeStrip(t) + welcomeCard(t) + coach + quickForm() + help + (el.indexOf('data-a="stamps-open"') < 0 ? stampBar(t) : '') + box + '<div id="exp-list">' + el + '</div>';
 }
 
@@ -2095,15 +2103,21 @@ function tabSettle(t){
   const left = pays.filter(p => !t.paid[payKey(n, p)]).length;
   if (t.share && (!ui.reach || ui.reach.id !== t.id || Date.now() - ui.reach.at > 60000)) refreshReach(t);
   const me = meId(t), off = t.share && ui.reach && ui.reach.id === t.id && ui.reach.ids ? t.members.filter(m => m.id !== me && ui.reach.ids.indexOf(m.id) < 0) : [];
-  let h = (off.length ? '<div class="panel" style="margin:0 0 10px"><b>まだ' + off.map(m => esc(m.name)).join('さん、') + 'さんが、お知らせを受け取れません。</b><div class="sub sm">LINEにログインして、通知をオンにすると、精算のお知らせが届きます。</div></div>' : '') + '<div class="sec"><h2>第' + n + '回の精算<span' + (ui.justPaid && has && pays.length && !left ? ' class="alldone"' : '') + '>' + (!has || !pays.length ? '' : left ? 'あと' + left + '件・残り ' + yen(pays.reduce((a, p) => a + (t.paid[payKey(n, p)] ? 0 : p.amount), 0)) : 'すべて完了') + '</span></h2>';
-  h += noteRow(t) + shareHint(t);
+  const offH = off.length ? '<div class="panel" style="margin:0 0 10px"><b>まだ' + off.map(m => esc(m.name)).join('さん、') + 'さんが、お知らせを受け取れません。</b><div class="sub sm">LINEにログインして、通知をオンにすると、精算のお知らせが届きます。</div></div>' : '';
+  let h = '<div class="sec"><h2>第' + n + '回の精算<span' + (ui.justPaid && has && pays.length && !left ? ' class="alldone"' : '') + '>' + (!has || !pays.length ? '' : left ? 'あと' + left + '件・残り ' + yen(pays.reduce((a, p) => a + (t.paid[payKey(n, p)] ? 0 : p.amount), 0)) : 'すべて完了') + '</span></h2>';
   if (!has) h += '<div class="panel"><b>未精算の支出はありません。</b><div class="sub">これから記録する支出は、第' + n + '回の精算になります。</div></div>';
   if (!has && recapNudge(t)) h += '<div class="panel recapnudge" style="margin-top:10px"><b>みんなの精算が済みました。</b><div class="sub">旅のまとめを、画像にして、友だちに送れます。</div><div class="row" style="margin-top:8px"><button class="btn line sm" data-a="recap">まとめ画像をつくる</button><button class="link" data-a="recap-nudge-no" style="width:auto">あとで</button></div></div>';
-  else if (!pays.length) h += '<div class="panel"><b>送金は必要ありません。</b><div class="sub">全員の支払いがちょうど同じです。</div></div>';
-  else h += xferList(t, pays, n) + settleShareBtn('');
+  else if (has && !pays.length) h += '<div class="panel"><b>送金は必要ありません。</b><div class="sub">全員の支払いがちょうど同じです。</div></div>';
+  else if (has) h += xferList(t, pays, n);
   if (open.adjustments.length) h += '<div class="panel" style="margin-top:10px"><b>過去の精算の変更による差額</b>' + open.adjustments.map(a => '<div class="sub sm" style="margin-top:4px">' + esc(a.note || '支出の変更') + '：' + netLine(t, a.nets) + '</div>').join('') + '</div>';
   if (has) h += '<button class="btn" data-a="settle-ask" style="margin-top:14px">この精算を確定する</button><div class="sub sm" style="margin-top:6px;text-align:center">確定すると、いまの支出が第' + n + '回にまとまります。送金は、そのあとで、各自が行います。</div>';
+  if (has && pays.length) h += settleShareBtn('');
   h += '</div>';
+  /* the rounds that are confirmed: who still has to send what comes first (before, it was only inside the history, and the tab said that nothing had to be sent). The latest round stays here after the last 「済み」, so a wrong tap can be taken back. */
+  const live = owedRounds(t).map(x => x.n); if (!has && ss.length && ss[ss.length - 1].transfers.length && live.indexOf(ss.length) < 0) live.push(ss.length);
+  const rounds = live.map(k => { const st = ss[k - 1], lf = st.transfers.filter(p => !t.paid[payKey(k, p)]);
+    return '<div class="sec owed"><h2>第' + k + '回の精算<span' + (!lf.length && ui.justPaid ? ' class="alldone"' : '') + '>' + (lf.length ? 'あと' + lf.length + '件・残り ' + yen(lf.reduce((a, p) => a + p.amount, 0)) : 'すべて完了') + '</span></h2>' + xferList(t, st.transfers, k, st.id) + (lf.length ? settleShareBtn(st.id) : '') + '</div>'; }).join('');
+  h = offH + (has ? h + rounds : rounds + h) + '<div class="noterows">' + noteRow(t) + shareHint(t) + '</div>';
   if (has) h += '<div class="sec"><h2>ひとりずつの内訳<span>第' + n + '回</span></h2><div class="list">' + t.members.map(m => {
     const v = bal.net[m.id];
     return '<div class="item slim">' + av(t, m.id) + '<div class="grow"><div class="t">' + esc(m.name) + '</div><div class="sub sm">立て替え ' + yen(bal.paid[m.id]) + '・負担 ' + yen(bal.owed[m.id]) + (bal.adj[m.id] ? '・差額 ' + (bal.adj[m.id] > 0 ? '+' : '−') + Math.abs(bal.adj[m.id]).toLocaleString('ja-JP') + '円' : '') + '</div></div>' +
@@ -2267,7 +2281,7 @@ function viewSheet(){
       (open.adjustments.length ? '<div class="sub" style="margin-top:4px">過去の精算の変更による差額 ' + open.adjustments.length + '件も含みます。</div>' : '') +
       '<div class="sub" style="margin-top:6px">確定したあとに追加した支出は、第' + (n + 1) + '回の精算になります。確定した回の支出を変えたときの差額も、次の回に入ります。</div>' +
       (n === 1 && open.expenses.length && !open.expenses.some(e => e.cat === 'transport' || e.cat === 'stay') ? '<div class="sub" style="margin-top:6px">交通・宿泊の記録が0件です。合っていますか？</div>' : '') +
-      (left ? '<div class="sub" style="margin-top:6px;color:var(--bad)">支払い済みのチェックが付いていない送金が、' + left + '件あります。</div>' : '') + '</div>';
+      (left ? '<div class="sub" style="margin-top:6px">送金は、' + left + '件です。確定したあとに送って、1件ずつ「済み」にできます。</div>' : '') + '</div>';
     foot = err + '<button class="btn" data-a="settle-go">第' + n + '回の精算を確定する</button><button class="link" data-a="close-sheet">やめる</button>';
   } else if (s.type === 'settle-detail'){
     const st = (t.settlements || []).find(x => x.id === s.id), n = roundNo(t, s.id);
@@ -2325,7 +2339,7 @@ function viewSheet(){
     const d = s.data, used = id => t.expenses.some(e => e.payer === id || e.split.indexOf(id) >= 0) || (t.adjustments || []).some(a => a.nets[id]);
     ttl = s.confirmDel ? '旅行を削除' : '旅行の設定';
     body = s.confirmDel ? '<div class="panel" style="margin:4px 0 0"><b>' + esc(t.name) + '</b><div class="sub sm">支出 ' + t.expenses.length + '件・メンバー ' + t.members.length + '人</div></div><div style="margin:12px 2px 0">この端末から、この旅行を削除します。' + (t.share ? '共有している友だちの旅行は、残ります。' : '') + '<div class="sub sm" style="margin-top:8px">残しておきたいときは、［やめる］を押して、設定の［CSV書き出し］を使ってください。</div></div>' : '<div class="two nb"><div><label class="lab" for="s-name">旅行の名前</label><input class="field" id="s-name" type="text" value="' + esc(d.name) + '"></div>' +
-      '<div><label class="lab" for="s-budget">予算（円）</label><input class="field" id="s-budget" type="text" inputmode="numeric" value="' + esc(d.budget) + '"></div></div>' +
+      '<div><label class="lab" for="s-budget">予算（円）</label><input class="field" id="s-budget" type="text" inputmode="numeric" value="' + esc(/^\d+$/.test(d.budget) ? fmtAmountInput(d.budget) : d.budget) + '"></div></div>' +
       '<div class="two"><div><label class="lab" for="s-start">出発日</label><input class="field" id="s-start" type="date" value="' + d.start + '"></div>' +
       '<div><label class="lab" for="s-end">帰着日</label><input class="field" id="s-end" type="date" value="' + d.end + '"></div></div>' +
       '<span class="lab">メンバー</span>' + memberChips(t, used) +
@@ -2498,10 +2512,10 @@ function viewSheet(){
     const w = state.trips.find(x => x.id === s.id);
     if (!w){ ttl = '旅のおつかれさま'; body = '<div class="empty">見つかりませんでした。</div>'; foot = '<button class="link" data-a="close-sheet">閉じる</button>'; }
     else {
-      ttl = '旅のおつかれさま'; const d = recapData(w), all = stampsOf(w), md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), pending = settlePending(w), paidAll = all.find(x => x.id === 'paid').on;
+      ttl = '旅のおつかれさま'; const d = recapData(w), all = stampsOf(w), md = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10)), pending = toConfirm(w), paidAll = all.find(x => x.id === 'paid').on;
       body = '<div class="wr-ticket"><div class="wr-top"><div class="wr-eye">TRIP COMPLETE　' + md(w.start) + (w.end !== w.start ? ' – ' + md(w.end) : '') + '</div><div class="wr-name">' + esc(w.name) + '</div><div class="wr-grid"><div><small>合計</small><b>' + yen(d.total) + '</b></div><div><small>1人あたり</small><b>' + yen(d.per) + '</b></div></div></div>' +
-        '<div class="wr-bot"><small>スタンプ ' + all.filter(x => x.on).length + '/' + all.length + '</small><div class="wr-st">' + all.map((x, i) => stampEl(x, true, i)).join('') + '</div></div></div>' +
-        '<div class="wr-msg">' + (pending ? 'いい旅でしたか。精算が、まだ済んでいません。記録タブの「精算」から、確定できます。' : !paidAll ? 'いい旅でしたか。精算の確定は済んでいます。払い込みが、まだの人がいます。' : 'いい旅でしたか。精算も、すべて済んでいます。旅の思い出を、まとめ画像にできます。') + '</div>';
+        '<div class="wr-bot"><small>スタンプ ' + all.filter(x => x.on).length + '/' + all.length + '</small><div class="wr-st ten">' + all.map((x, i) => stampEl(x, true, i)).join('') + '</div></div></div>' +
+        '<div class="wr-msg">' + (pending ? 'いい旅でしたか。精算が、まだ済んでいません。誰が誰にいくら送るかを、見てみましょう。' : !paidAll ? 'いい旅でしたか。精算の確定は済んでいます。払い込みが、まだの人がいます。' : 'いい旅でしたか。精算も、すべて済んでいます。旅の思い出を、まとめ画像にできます。') + '</div>';
       foot = (pending || !paidAll ? '<button class="btn" data-a="wrap-settle" data-id="' + esc(w.id) + '">精算をひらく</button>' : '<button class="btn" data-a="wrap-recap" data-id="' + esc(w.id) + '">まとめ画像をつくる</button>') + '<button class="link" data-a="close-sheet">あとで</button>';
     }
   }
@@ -2634,6 +2648,9 @@ document.addEventListener('submit', e => {   // "ひとことで記録": a line 
   const cn = capNotice(t, before);
   flash((r.title || (CAT[r.cat] || CAT.other)[2]) + ' ' + yen(r.amount) + (said.length ? '（' + said.join('、') + '）' : '') + 'を記録しました' + (cn ? '。' + cn : ''), () => { const tt = state.trips.find(x => x.id === tid); if (!tt) return; tt.expenses = tt.expenses.filter(q => q.id !== rec.id); save(); render(); });
 });
+const dropErr = k => { if (!(ui.draft && ui.draft.errs && ui.draft.errs[k])) return; delete ui.draft.errs[k]; const f = document.getElementById('d-' + k), m = document.getElementById('e-' + k); if (f) f.classList.remove('bad'); if (m) m.remove(); };
+/* a budget gets its commas while it is typed (60000 and 600000 look alike without them). Only plain digits typed at the end: an edit in the middle keeps the cursor where it is. */
+function yenField(el){ const v = el.value; if (!/^[0-9０-９,]+$/.test(v) || el.selectionStart !== v.length || v.replace(/,/g, '').length > 10) return; const f = fmtAmountInput(v); if (f !== v) el.value = f; }
 document.addEventListener('input', e => {
   if (e.target.id === 'ct-rtext'){ const c = ui.sheet; if (c && c.type === 'contact-inbox'){ c.rtext = e.target.value; const n = Array.from(c.rtext).length, cnt = document.getElementById('ct-rcount'), sb = document.getElementById('ct-rsend'); if (cnt) cnt.textContent = n + ' / ' + CT_RMAX; if (sb) sb.disabled = !c.rtext.trim() || c.rbusy; } return; }
   if (e.target.id === 'ct-body' || e.target.id === 'ct-mail'){ const c = ui.sheet; if (c && c.type === 'contact'){ if (e.target.id === 'ct-body') c.body = e.target.value; else c.contact = e.target.value; const n = Array.from(c.body || '').length, cnt = document.getElementById('ct-count'), sb = document.getElementById('ct-send'); if (cnt) cnt.textContent = n + ' / ' + CT_MAX; if (sb) sb.disabled = !ctCan(c) || c.busy; } return; }
@@ -2641,9 +2658,14 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q-exp'){ ui.q = e.target.value; const t = trip(), box = document.getElementById('exp-list'); if (t && box) box.innerHTML = expList(t, ui.q); return; }
   if (e.target.id === 'j-name' && ui.sheet && ui.sheet.type === 'join-share'){ ui.sheet.pick = null; document.querySelectorAll('.sheet .chip.on').forEach(c => c.classList.remove('on')); }
   const k = e.target.getAttribute && e.target.getAttribute('data-draft');
+  if (k === 'budget') yenField(e.target);
+  if (k === 'end' && ui.draft) ui.draft.endChosen = true;
+  if (k === 'start' && ui.draft){ const el = document.getElementById('d-end'), v = shiftEnd(ui.draft.start, ui.draft.end, e.target.value, ui.draft.endChosen); if (el && v !== ui.draft.end){ ui.draft.end = v; el.value = v; } dropErr('end'); }
+  if (e.target.id === 's-start' && e.target.value){ const el = document.getElementById('s-end'), t = trip(); if (el && t) el.value = shiftEnd(t.start, el.value, e.target.value, true); }
+  if (e.target.id === 's-budget') yenField(e.target);
   if (k && ui.draft) ui.draft[k] = e.target.value;
   if (k) liveTicketRefresh();
-  if (k && ui.draft && ui.draft.errs && ui.draft.errs[k]){ delete ui.draft.errs[k]; e.target.classList.remove('bad'); const m = document.getElementById('e-' + k); if (m) m.remove(); }
+  if (k) dropErr(k);
   if (e.target.getAttribute && e.target.getAttribute('data-fx') && ui.sheet && ui.sheet.type === 'exp'){ const d = ui.sheet.data; d.fixed = Object.assign({}, d.fixed, { [e.target.getAttribute('data-fx')]: e.target.value }); document.getElementById('f-hint').textContent = splitHint(d); updatePartAmounts(d); return; }
   if (e.target.id === 'f-amount' && ui.sheet){ const fa = fmtAmountInput(e.target.value); if (fa !== e.target.value) e.target.value = fa; ui.sheet.data.amount = fa; e.target.style.width = amtWidth(fa); const sb = document.querySelector('[data-a=save-exp]'); if (sb) sb.disabled = !(parseYen(e.target.value) > 0); document.getElementById('f-hint').textContent = splitHint(ui.sheet.data); updatePartAmounts(ui.sheet.data); }
 });
@@ -3141,7 +3163,7 @@ document.addEventListener('click', e => {
     downloadCsv(t); flash('CSVを書き出しました'); return;
   }
   else if (a === 'live-focus'){ liveFocus(el.getAttribute('data-v')); return; }   // no redraw: it would close the keyboard
-  else if (a === 'preset'){ ui.draft.budget = el.getAttribute('data-v'); }
+  else if (a === 'preset'){ ui.draft.budget = fmtAmountInput(el.getAttribute('data-v')); }
   else if (a === 'save-trip'){
     const d = ui.draft, b = parseYen(d.budget), errs = {};
     d.err = ''; d.errs = null;
@@ -3149,8 +3171,9 @@ document.addEventListener('click', e => {
     if (!(b > 0)) errs.budget = '予算を、1以上の数字で入力してください。決まっていなければ、仮の数字で大丈夫です。あとから変えられます。';
     else if (b > 1000000000) errs.budget = '予算が、大きすぎます（10億円まで）。桁を、確かめてください。';   // the same ceiling as one expense: a longer number breaks the cards
     if (!d.me.trim() && !lineName()) errs.me = 'あなたの名前を入力してください。メンバーの一覧に、この名前で表示されます。';
+    if (!d.start || !d.end) errs.end = '出発日と帰着日を、選んでください。';
+    else if (d.end < d.start) errs.end = '帰着日は、出発日と同じか、それ以降にしてください。';
     if (Object.keys(errs).length){ d.errs = errs; setTimeout(() => { const f = document.querySelector('.field.bad'); if (f) f.scrollIntoView({ block: 'center' }); }, 0); }   // no focus: that would open the keyboard
-    else if (d.end < d.start) d.err = '帰着日は、出発日と同じか、それ以降にしてください。';
     else {
       const me = d.me.trim() || lineName(); state.me = me;
       const nt = { id: uid(), name: d.name.trim(), start: d.start, end: d.end, budget: b, paid: {}, received: {}, savings: {}, settlements: [], adjustments: [],
@@ -3242,8 +3265,8 @@ document.addEventListener('click', e => {
   else if (a === 'toggle-recv'){ const k = el.getAttribute('data-k'); t.received = t.received || {}; if (!t.paid[k]) return; if (t.received[k]) delete t.received[k]; else t.received[k] = true; save(); }
   else if (a === 'settle-ask'){ if (openItems(t).expenses.length || openItems(t).adjustments.length) ui.sheet = { type: 'settle-confirm', err: '' }; }
   else if (a === 'settle-go'){
-    const n = (t.settlements || []).length + 1, fly = calm() && document.body.animate ? [...document.querySelectorAll('#app .xfer')].map(e => ({ r: e.getBoundingClientRect(), el: e.cloneNode(true) })).filter(x => x.r.bottom > 0 && x.r.top < innerHeight) : [];
-    confirmRound(t, uid(), todayStr()); ui.sheet = null; ui.tear = true; save(); render(); if (fly.length) flyXfers(fly); flash('第' + n + '回の精算を確定しました'); setTimeout(() => maruSay('settle|' + t.id + '|' + n, 'おつかれさまでした。送金は、それぞれで。済んだら、チェックを。'), 1600); return;
+    const n = (t.settlements || []).length + 1;
+    confirmRound(t, uid(), todayStr()); ui.sheet = null; ui.tear = true; save(); render(); flash('第' + n + '回の精算を確定しました'); setTimeout(() => maruSay('settle|' + t.id + '|' + n, 'おつかれさまでした。送金は、それぞれで。済んだら、チェックを。'), 1600); return;
   }
   else if (a === 'settle-open'){ ui.sheet = { type: 'settle-detail', id: id, err: '' }; }
   else if (a === 'add-save'){ ui.sheet = { type: 'save', id: id, err: '' }; }
