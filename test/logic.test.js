@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const m = html.match(/LOGIC_START[^\n]*\n([\s\S]*?)\/\* ===== LOGIC_END/);
-const L = new Function(m[1] + '; return {countSrc, settleText, crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
+const L = new Function(m[1] + '; return {owedRounds, shiftEnd, countSrc, settleText, crewWord, themeKey, THEME_KEYS, amountCheck, maruAnswers, maruPace, saveEntries, saveApply, pctFloor, savePlanOf, stampsOf, STAMPS, questOf, tripDays, streakOf, missionsOf, maruGrow, MARU_LV, payKey, noteUrl, expenseChanged, prevOf, splitShares, matchExpense, parseCsv, importCsv, calcBalances, roundBalances, confirmRound, expenseAdjustment, openItems, isSettled, roundNo, settle, dayDiff, parseYen, tripCsv, csvCell, isUntouchedSample, sanitizeTrip, recapData, parseQuick, needsTabimaru, cleanParts, cleanFixed, inviteText, recapCaption, repeatOf, nextStation, paidBefore};')();
 
 // leftover yen: total is exact, nobody is off by more than 1 yen, same input -> same output, and the extra yen rotate between expenses
 const ids3 = ['a','b','c'], sum3 = r => r.reduce((t, x) => t + x[1], 0);
@@ -606,3 +606,11 @@ assert.strictEqual(L.settleText('福岡', 1, [{ from: 'けんた', to: 'あお�
   '【福岡】第1回の精算です。送金は、次のとおりです。\nけんたさん → あおいさん　2,000円\nみくさん → あおいさん　12,345円\n\n受け取り方\nあおいさん：PayPay 090-0000-0000');
 assert.strictEqual(L.settleText('箱根', 2, [{ from: 'a', to: 'b', amount: 1 }], []), '【箱根】第2回の精算です。送金は、次のとおりです。\naさん → bさん　1円');
 assert.ok(!/[！]/.test(L.settleText('箱根', 1, [], [])));
+
+// after a round is confirmed, what has not been sent yet is still known (the settle tab used to say that nothing had to be sent)
+{ const tr = { paid: { 'a-b-100': true, '2:b-a-50': true }, settlements: [{ id: 'x', transfers: [{ from: 'a', to: 'b', amount: 100 }, { from: 'c', to: 'b', amount: 70 }] }, { id: 'y', transfers: [{ from: 'b', to: 'a', amount: 50 }] }, { id: 'z', transfers: [{ from: 'a', to: 'b', amount: 100 }] }] };
+  assert.deepStrictEqual(L.owedRounds(tr).map(x => [x.n, x.left.map(p => p.from + p.amount)]), [[1, ['c70']], [3, ['a100']]], 'a mark in round 1 does not count for round 3'); assert.deepStrictEqual(L.owedRounds({}), []); }
+// moving the departure day keeps the nights; a return day the person chose moves only when it would come before the departure
+assert.strictEqual(L.shiftEnd('2026-12-28', '2026-12-29', '2027-02-28', false), '2027-03-01'); assert.strictEqual(L.shiftEnd('2026-12-28', '2026-12-28', '2027-01-05', false), '2027-01-05', 'a day trip stays a day trip');
+assert.strictEqual(L.shiftEnd('2026-12-28', '2027-01-18', '2027-01-16', true), '2027-01-18', 'chosen and still possible: left alone'); assert.strictEqual(L.shiftEnd('2027-01-10', '2027-01-12', '2027-01-20', true), '2027-01-22'); assert.strictEqual(L.shiftEnd('2026-12-28', '2026-12-29', '', false), '2026-12-29');
+console.log('owed rounds and date shift tests passed');

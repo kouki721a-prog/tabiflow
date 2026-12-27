@@ -523,7 +523,8 @@ try {
     await q.goto('http://localhost:8797/'); await q.waitForSelector('.home1');
     const hint = async name => q.$eval('.trip:has-text("' + name + '") .hint', e => e.textContent).catch(() => null);
     assert.ok(/^今日の目安 30,000円$|^今日の目安 1[0-9],[0-9]{3}円$/.test(await hint('旅行中の旅')), 'running: ' + await hint('旅行中の旅')); assert.strictEqual(await hint('準備中の旅'), 'あと3日で出発');
-    assert.strictEqual(await hint('精算前の旅'), '精算があと1件'); assert.strictEqual(await hint('精算済みの旅'), null, 'a settled ended trip is not on home');
+    assert.strictEqual(await hint('精算前の旅'), '精算があと1件'); assert.strictEqual(await hint('精算済みの旅'), '送金があと1件', 'confirmed but not sent yet: it stays, and says so');
+    await q.evaluate(() => { state.trips.find(t => t.name === '精算済みの旅').paid = { 'b-a-3000': true }; render(); }); assert.strictEqual(await hint('精算済みの旅'), null, 'a settled and paid trip is not on home');
     assert.strictEqual(await q.locator('.trip.now').count(), 1, 'only the running trip stands out'); assert.strictEqual(await q.$eval('.trip .bar>i', e => getComputedStyle(e).backgroundColor), 'rgb(255, 200, 61)', 'the bar is the yellow accent');
     // before the trip the cards show the savings: home card, trip card, and the pace on the savings tab
     { const soon = q.locator('.trip', { hasText: '準備中の旅' }); assert.ok((await soon.textContent()).includes('積立（目標 30,000円）') && (await soon.textContent()).includes('10,000円'));
@@ -750,6 +751,28 @@ try {
   { const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/api/me', r => r.fulfill({ json: { login: true, user: { name: '運営', admin: true, settle: true }, push: null } })); await q.route('**/api/backup**', r => r.fulfill({ json: { items: [] } })); await q.addInitScript(() => localStorage.setItem('tabiwari.noinstall', '1'));
     await q.goto('http://localhost:8797/'); await q.waitForFunction(() => localStorage.getItem('tabiwari.nocount') === '1', null, { timeout: 4000 }); assert.strictEqual(await q.evaluate(() => countOn()), false, 'the operator is not counted');
     await q.evaluate(() => { lsSet('tabiwari.nocount', null); }); await q.reload(); await q.waitForTimeout(800); assert.strictEqual(await q.evaluate(() => localStorage.getItem('tabiwari.nocount')), null, 'turned back on: it is not switched off again'); await c.close(); }
+
+  // a walk through as a first-time user, on what an iPhone's Safari really shows (390x664)
+  { const c = await b.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/api/me', r => r.fulfill({ json: { login: false, user: null, push: null } }));
+    await q.addInitScript(() => { if (localStorage.getItem('tabiwari.v1')) return; localStorage.setItem('tabiwari.noinstall', '1'); const f = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }, ms = [{ id: 'a', name: 'さき', pos: 0 }, { id: 'b', name: 'けんた', pos: 1 }, { id: 'c', name: 'みく', pos: 2 }];
+      localStorage.setItem('tabiwari.v1', JSON.stringify({ me: 'さき', trips: [{ id: 't1', name: '熱海', start: f(-1), end: f(0), budget: 90000, members: ms, paid: {}, savings: {}, expenses: [['1', '宿', 30000, 'stay', 'b'], ['2', '夕食', 9000, 'food', 'a'], ['3', '電車', 3000, 'transport', 'a'], ['4', '昼食', 3000, 'food', 'a'], ['5', '土産', 3000, 'gift', 'a'], ['6', '入館', 3000, 'sight', 'a']].map(x => ({ id: x[0], title: x[1], amount: x[2], cat: x[3], payer: x[4], date: f(-1), split: ['a', 'b', 'c'] })) }] })); });
+    await q.goto('http://localhost:8797/'); await q.waitForSelector('.trip');
+    // the departure moves: the return day follows with the same nights, and the commas come while typing; every problem is shown at once
+    await q.click('[data-a=new]'); await q.waitForSelector('#d-start'); await q.fill('#d-start', '2099-03-31'); assert.strictEqual(await q.inputValue('#d-end'), '2099-04-01', 'the return day follows');
+    await q.fill('#d-end', '2099-03-01'); await q.fill('#d-budget', '60000'); assert.strictEqual(await q.inputValue('#d-budget'), '60,000'); await q.click('[data-a=save-trip]'); assert.strictEqual(await q.locator('#e-end').count(), 1, 'the wrong dates are shown together with the other empty fields'); assert.strictEqual(await q.locator('#e-name').count(), 1);
+    await q.fill('#d-start', '2099-05-01'); assert.strictEqual(await q.locator('#e-end').count(), 0); await q.click('[data-a=home]');
+    // looking for an expense: at least one whole result is on the screen
+    await q.click('.trip'); await q.click('[data-a=find-toggle]'); await q.fill('#q-exp', '夕食'); { const g = await q.evaluate(() => ({ r: document.querySelector('.item[data-a=edit-exp]').getBoundingClientRect().bottom, s: document.querySelector('.scroll').getBoundingClientRect().bottom })); assert.ok(g.r <= g.s, 'the result is visible: ' + JSON.stringify(g)); } await q.click('.find [data-a=find-toggle]'); assert.strictEqual(await q.locator('#q-quick').count(), 1, 'and back');
+    // confirmed, not sent yet: who sends what stays at the top of the tab, and nothing says that no money has to be sent
+    await q.click('[data-a=tab][data-t=settle]'); await q.click('[data-a=settle-ask]'); await q.click('[data-a=settle-go]'); await q.waitForSelector('.owed'); let tx = await q.innerText('.scroll'); assert.ok(!tx.includes('送金は必要ありません') && tx.indexOf('第1回の精算') === 0 && tx.includes('あと2件'), tx.slice(0, 200)); assert.strictEqual(await q.locator('.owed .xfer').count(), 2);
+    { const g = await q.evaluate(() => [document.querySelectorAll('.owed .xfer')[1].getBoundingClientRect().bottom, document.querySelector('.scroll').getBoundingClientRect().bottom]); assert.ok(g[0] <= g[1], 'both transfers without scrolling'); }
+    // the last 「済み」 does not make the row disappear: a wrong tap can be taken back
+    await q.click('.owed .paidbtn >> nth=0'); await q.click('.owed .paidbtn >> nth=1'); assert.ok((await q.innerText('.owed h2')).includes('すべて完了')); await q.click('.owed .paidbtn >> nth=1'); assert.ok((await q.innerText('.owed h2')).includes('あと1件'));
+    // the trip is over and one transfer is open: it stays in the first tab and says so; after a month it moves on by itself
+    const hint = async (from, to) => { await q.evaluate(([a, z]) => { const d = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }; Object.assign(state.trips[0], { start: d(a), end: d(z) }); ui.view = 'home'; ui.homeTab = null; ui.sheet = null; render(); }, [from, to]); return q.evaluate(() => ({ past: isPast(state.trips[0]), hint: homeHint(state.trips[0]) })); };
+    assert.deepStrictEqual(await hint(-5, -3), { past: false, hint: '送金があと1件' }); assert.strictEqual((await hint(-40, -38)).past, true);
+    // the recap picture has the trip's own colour to its very edge
+    const px = await q.evaluate(async () => { const out = []; for (const k of THEME_KEYS){ setTheme(state.trips[0], k); const im = await createImageBitmap(await makeRecap(state.trips[0])), c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, 0, -960); out.push([...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join()); } return out; }); assert.strictEqual(new Set(px).size, 5, 'five colours: ' + px.join(' / ')); await c.close(); }
 
   // service worker: cache first. The app opens from the saved copy even when the server is slow; /api/ is never saved; the cache is named after the version
   { const c6 = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'allow' }), q = await c6.newPage(); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
@@ -1221,7 +1244,7 @@ try {
     await f.goto('http://localhost:8797/'); await f.waitForSelector('[data-a=new]'); await f.click('[data-a=new]'); await f.fill('#d-name', '福岡'); await f.fill('#d-budget', '100000'); await f.fill('#d-me', 'あおい');
     await f.evaluate(() => { const s = addDays(todayStr(), 40); ui.draft.start = s; ui.draft.end = addDays(s, 3); render(); }); await f.click('[data-a=save-trip]'); await f.waitForSelector('.stn');
     // 99.8% is shown as 99%: the last station and "100%" wait for the goal
-    await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = t.budget - 600; render(); }); assert.ok((await f.innerText('.ticket.c')).includes('99%') && !(await f.innerText('.ticket.c .t-sub:not(.tnx)')).includes('100%'), 'almost there: 99%'); assert.strictEqual((await f.innerText('.tnx')).trim(), '次の節目 100% まで あと 600円', 'the last station is 600 yen away'); assert.strictEqual(await f.locator('.stn i.on').count(), 3, 'the last station is not lit yet');
+    await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = t.budget - 600; render(); }); assert.ok((await f.innerText('.ticket.c')).includes('99%') && !(await f.innerText('.ticket.c .t-two >> nth=1')).includes('100%'), 'almost there: 99%'); assert.strictEqual((await f.innerText('.tnx')).trim(), '次の節目 100% まで あと 600円', 'the last station is 600 yen away'); assert.strictEqual(await f.locator('.stn i.on').count(), 3, 'the last station is not lit yet');
     await f.evaluate(() => { const t = state.trips[0]; t.savings[t.members[0].id] = 0; ui.stnLvl = {}; render(); });
     assert.strictEqual(await f.locator('.stn i').count(), 4); assert.strictEqual(await f.locator('.stn i.on').count(), 0, 'nothing saved: no station is lit');
     { const xs = await f.$$eval('.stn i', es => es.map(e => Math.round(e.getBoundingClientRect().left))), bar = await f.$eval('.stn', e => e.getBoundingClientRect()); assert.ok(xs.every((x, i) => i === 0 || x > xs[i - 1] + 20) && xs[0] > bar.left + 10 && xs[3] > bar.left + bar.width - 20, 'the four stations are spread along the bar: ' + xs); }
@@ -1440,7 +1463,7 @@ try {
     assert.strictEqual((await has('五人旅')).mini, false, 'five faces: no room, no route'); assert.strictEqual((await has('長旅')).mini, false, 'a long trip: no mini route'); assert.strictEqual((await has('先の旅')).mini, false, 'not started: no route');
     assert.deepStrictEqual(qerrs, []); await c.close(); }
 
-  // 精算を確定すると、送金の切符が、順に、右へ滑っていく（v196）。「動きを減らす」では、出ない。途中で描き直されても、切れない（body の上の写し）
+  // 精算を確定しても、送金の切符は、その場に残る（v196 の、履歴へ飛んでいく動きは、まだ払っていないのに終わったように見えるので、やめた）
   for (const motion of ['no-preference', 'reduce']) { const c = await b.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', reducedMotion: motion }), q = await c.newPage(); const qerrs = []; q.on('pageerror', e => qerrs.push(e.message)); await q.route('**/api/**', r => r.fulfill({ status: 404, json: {} }));
     await q.addInitScript(() => { const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }; localStorage.setItem('tabiwari.noinstall', '1'); localStorage.setItem('tabiwari.hint.swipe', '1');
       const m = [{ id: 'a', name: 'こうき', pos: 0 }, { id: 'b', name: 'あおい', pos: 1 }, { id: 'c', name: 'けんた', pos: 2 }], E = (i, tt, a, p, c, dd) => ({ id: i, title: tt, amount: a, payer: p, cat: c, date: dd, split: ['a', 'b', 'c'] });
@@ -1448,7 +1471,7 @@ try {
     await q.goto('http://localhost:8797/'); await q.click('.trip'); await q.waitForSelector('.nav'); await q.click('[data-a=tab][data-t=settle]'); await q.waitForSelector('.xfer'); const nx = await q.locator('.xfer').count(); assert.ok(nx >= 2, 'a few transfers: ' + nx);
     await q.click('[data-a=settle-ask]'); await q.waitForSelector('[data-a=settle-go]'); await q.click('[data-a=settle-go]'); await q.waitForTimeout(120);
     const fly = await q.evaluate(() => ({ n: document.querySelectorAll('.xferfly').length, live: document.querySelectorAll('#app .xfer').length, nodata: document.querySelectorAll('.xferfly [data-a]').length }));
-    if (motion === 'reduce') assert.strictEqual(fly.n, 0, 'reduce motion: nothing flies'); else { assert.strictEqual(fly.n, nx, 'one flying copy per ticket: ' + JSON.stringify(fly)); assert.strictEqual(fly.live, 0, 'the real ones have moved into the history'); assert.strictEqual(fly.nodata, 0, 'the copies cannot be pressed'); await q.waitForTimeout(1600); assert.strictEqual(await q.locator('.xferfly').count(), 0, 'and they are gone afterwards'); }
+    assert.strictEqual(fly.n, 0, 'nothing flies away: the money has not been sent yet'); assert.strictEqual(fly.live, nx, 'every transfer is still there to be ticked');
     assert.deepStrictEqual(qerrs, []); await c.close(); }
 
   // ホームを開く瞬間（v199）: カードが順に滑り込み・「あと20日」が数えて出る・描き直しても続く・戻ると、もう一度・「動きを減らす」では動かない

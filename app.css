@@ -52,7 +52,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #app.fit>.sp{display:block;flex:10 1 0;min-height:6px;max-height:24px}
 #app{touch-action:pan-y;overflow-x:clip}
 html,body{overscroll-behavior-x:none}
-#app.fit>.scroll{touch-action:pan-y;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 8px}
+#app.fit>.scroll{touch-action:pan-y;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 8px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent)}
+.noterows{margin-top:14px}.noterows .noteRow+.noteRow{margin-top:8px}.quick.find{margin:0 0 6px}
 #app.nonav{padding-bottom:calc(env(safe-area-inset-bottom) * .5 + 10px)}
 .cta{padding-top:10px}
 .scroll>.lab:first-child{margin-top:6px}
@@ -386,7 +387,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .quick{display:flex;gap:8px;align-items:stretch;margin-top:4px}.quick .field{flex:1;min-width:0;padding:11px 14px}.quick .btn{width:auto;padding:0 16px;flex:none}
 .iglink{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-top:4px;color:var(--sub);font-size:calc(13px*var(--ts));text-decoration:none}
 .capbox{white-space:pre-wrap;word-break:break-all;margin:0 0 4px;padding:8px 10px;background:var(--cream);border:1px dashed var(--dash);border-radius:10px;font-size:calc(12.5px*var(--ts));line-height:1.5;color:var(--sub)}.capsw{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 0 0 4px;background:transparent;border:0;font:inherit;font-size:calc(14px*var(--ts));color:var(--ink);text-align:left}
-.recap-img{display:block;width:100%;max-height:min(58vh,calc(100vh - 360px));object-fit:contain;border-radius:16px;margin-top:10px;background:var(--navy)}
+.recap-img{display:block;max-width:100%;max-height:min(58vh,calc(100vh - 360px));border-radius:14px;margin:10px auto 0;box-shadow:0 6px 18px rgba(14,34,56,.18)}
 .hint{min-height:20px;font-size:calc(14px*var(--ts));color:var(--sub);font-weight:500}
 
 /* tab bar */
@@ -397,6 +398,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .tab.on svg{stroke-width:2.6}
 .plus{width:54px;height:54px;border-radius:50%;background:var(--sun);color:var(--sun-ink);display:grid;place-items:center;margin:-22px auto 4px;box-shadow:0 6px 16px rgba(0,0,0,.22)}
 .fab.hbar{display:flex;align-items:center;gap:10px;box-shadow:none}.hbar .iconbtn,.hbar .maru-btn{width:52px;height:52px;margin:0;box-shadow:0 4px 12px rgba(0,0,0,.12)}.hbar .btn{flex:1;min-width:0;box-shadow:0 8px 20px rgba(0,0,0,.22)}   /* v217: the bar is the fixed part; the button inside keeps its own shadow */
+.fab.hbar::before{content:'';position:absolute;z-index:-1;left:50%;top:-22px;bottom:-40px;width:100vw;transform:translateX(-50%);background:linear-gradient(to bottom,transparent,var(--paper) 24px);pointer-events:none}   /* the cards fade out under the bar instead of showing through between the buttons */
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) * .5 + 14px);width:calc(100% - 32px);max-width:488px;box-shadow:0 8px 20px rgba(0,0,0,.22);z-index:10}
 .toast button{margin-left:14px;color:#fff;text-decoration:underline;font-weight:700;font-size:calc(14px*var(--ts))}
 .savewarn{pointer-events:none}   /* a warning laid over the header must not eat the taps meant for the back and theme buttons under it */
@@ -409,7 +411,7 @@ input[type=date].field::-webkit-date-and-time-value{text-align:left}
 .swp-del{position:absolute;right:0;top:0;bottom:0;width:84px;background:#d4372f;color:#fff;font-weight:700;font-size:calc(15px*var(--ts));display:grid;place-items:center;padding:0}
 .list>.item+.swp,.list>.swp+.item{border-top:1px solid var(--line)}
 .qchips{display:flex;gap:8px;overflow-x:auto;margin:8px 0 0;padding-bottom:2px;scrollbar-width:none;touch-action:pan-x}.qchips::-webkit-scrollbar{display:none}.chip.plain[data-a=preset]{min-height:44px;min-width:44px}
-.tnx{text-align:right;margin-top:2px}
+.t-two{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:4px}.t-two>:only-child{margin-left:auto}
 .qrep{font-weight:700;border-color:var(--navy)!important}
 .qchip{flex:none;padding:6px 14px!important;min-height:44px;min-width:44px;font-size:calc(13px*var(--ts))}
 @media (max-height:640px){.qchips{display:none}}
@@ -499,7 +501,9 @@ textarea.copybox{width:100%;height:110px;font:inherit;font-size:calc(14px*var(--
 .btn.line.nav-inv{width:auto;min-height:44px;padding:0 16px;border-radius:99px;background:var(--card);font-size:calc(14px*var(--ts))}.rtrow .maru-btn{margin:0 0 -4px}   /* only the bottom overhangs (the top would be cut by the scroll area) */
 .maru-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:99px;border:1.5px solid var(--dash);background:var(--cream);margin-right:6px}.maru-chat{display:flex;align-items:flex-end;gap:10px;margin:2px 0 12px}.maru-bubble.big{max-width:none;font-size:calc(14px*var(--ts));padding:10px 14px}.maru-ans{background:var(--cream);border:1.5px dashed var(--dash);border-radius:14px;padding:12px 14px;line-height:1.7;margin-bottom:12px;font-variant-numeric:tabular-nums}.maru-qs{display:flex;flex-direction:column;gap:8px;align-items:stretch}.maru-qs .chip{text-align:left;justify-content:flex-start;padding:11px 14px}.maru-qs .chip.on{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
 .maru{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:45;display:flex;align-items:flex-end;gap:8px;pointer-events:none;max-width:calc(100vw - 28px)}.maru-bubble{max-width:236px;background:var(--cream);color:var(--ink);border:1.5px dashed var(--dash);border-radius:14px 14px 14px 4px;padding:7px 11px;font-size:calc(12.5px*var(--ts));line-height:1.5;box-shadow:0 6px 16px rgba(15,39,66,.18)}.maru-face{flex:none;display:block}
-.wr-st{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.wr-msg{font-size:calc(13px*var(--ts));color:var(--sub);line-height:1.7;margin:14px 2px 0}
+.maru.low{bottom:calc(env(safe-area-inset-bottom) + 62px)}   /* on a trip: over the row between the list and the tabs, so it never covers an amount or a heading */
+.wr-st{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.wr-st.ten{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:8px}   /* ten stamps: two even rows of five */
+.wr-msg{font-size:calc(13px*var(--ts));color:var(--sub);line-height:1.7;margin:14px 2px 0}
 .ill{width:64px;height:64px;flex:none;color:var(--ink)}.ill.lg{width:92px;height:92px;display:block;margin:0 auto 8px}
 .lp-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}@media (min-width:341px){.lp-hd h2{font-size:min(calc(20px*var(--ts)),calc((100vw - 108px) / 13.2));white-space:nowrap}}   /* v214: "出発前から、帰ったあとまで" no longer leaves one character alone on the second line */.lp-hd .ill{width:58px;height:58px;margin-top:-6px}
 @media (max-height:800px){.exp0 .ill.lg{display:none}}   /* the record tab must fit on one page: on a normal phone the empty state keeps only its words */
