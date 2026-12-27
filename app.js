@@ -928,6 +928,7 @@ async function lineInit(){
   try {
     const m = await Line.me(); lineAcct.login = !!m.login; lineAcct.user = m.user; lineAcct.push = m.push || null;
     linkDone = {}; if (m.user) shared().forEach(linkMe);
+    if (m.user && m.user.admin && !lsGet('tabiwari.nocount.auto')){ lsSet('tabiwari.nocount.auto', '1'); lsSet(COUNT_OFF, '1'); }   // the operator's own opens are not counted: once per device, and the switch in the settings can turn it back on
     if (m.user && m.user.picture && !lsGet('tabiwari.picnote')){ lsSet('tabiwari.picnote', '1'); setTimeout(() => flash('LINEの写真は、同じ旅行の友だちに表示されます。アカウント画面で、止められます。'), 800); }
     if (m.user){ try { lineAcct.count = (await Line.backupGet()).items.length; } catch(e){} bkRun(); }
   } catch(e){ /* offline or no server: login simply is not offered */ }
