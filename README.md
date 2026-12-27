@@ -3,7 +3,7 @@
 友人・カップルの国内旅行向けの、お金のアプリ（PWA）。
 出発前の積立 → 旅行中の1日の目安 → 旅行後の精算を、ひとつにつなぎます。
 
-- 公開URL: https://tabiflow.app （今回の整理では接続できず、未確認）
+- 公開URL: https://tabiflow.app
 - 状態: 運用中（[HANDOFF.md](HANDOFF.md) の記載）
 - 最初に開くファイル: [`HANDOFF.md`](HANDOFF.md) — 現在の状態と決まりごと
 
@@ -15,6 +15,7 @@
 - [`index.html`](index.html) — 画面の骨組みとメタ情報
 - [`app.css`](app.css) — 見た目
 - [`app.js`](app.js) — 動き（計算ロジックもここ）
+  - 配信用の `dist/` を作るとき、build が `app.css` と `app.js` を `index.html` に埋め込みます（外部ファイルが増えると初回表示が遅くなるため）
 - [`sync.js`](sync.js) — 共有旅行の差分・組み立て
 - [`share.js`](share.js) — 共有APIの呼び出し
 - [`line.js`](line.js) — LINEログイン・バックアップの呼び出し
@@ -68,6 +69,8 @@
 - [docs/explore-report-2026-12-14.md](docs/explore-report-2026-12-14.md) — 改善・機能探索レポート
 - [docs/overnight-report-2026-12-14.md](docs/overnight-report-2026-12-14.md) — 夜間検証レポート
 - [docs/overnight-report-2026-12-17.md](docs/overnight-report-2026-12-17.md) — 夜間検証レポート
+- [docs/overnight-report-2026-12-26.md](docs/overnight-report-2026-12-26.md) — 初回表示の測定と確認
+- [docs/overnight-report-2026-12-27.md](docs/overnight-report-2026-12-27.md) — 確認の記録
 - [docs/handoff-archive.md](docs/handoff-archive.md) — 過去の引き継ぎ全文
 
 ## 概要
